@@ -1,0 +1,2 @@
+source /Users/gwynfox/coding-projects/moshi-prototypes/aquarium/build/bootloader/gdbinit/symbols
+source /Users/gwynfox/coding-projects/moshi-prototypes/aquarium/build/bootloader/gdbinit/connect

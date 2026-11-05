@@ -1,0 +1,57 @@
+Command: ninja flash
+[1/5] cd /Users/gwynfox/coding-projects/moshi-prototypes/aquarium/build && /Users/gwynfox/.espressif/tools/python/v6.1/venv/bin/python /Users/gwynfox/.espressif/v6.1/esp-idf/components/partition_table/check_sizes.py --offset 0x8000 partition --type app /Users/gwynfox/coding-projects/moshi-prototypes/aquarium/build/partition_table/partition-table.bin /Users/gwynfox/coding-projects/moshi-prototypes/aquarium/build/aquarium.bin
+aquarium.bin binary size 0x4a6c0 bytes. Smallest app partition is 0x177000 bytes. 0x12c940 bytes (80%) free.
+[2/5] Performing build step for 'bootloader'
+[1/1] cd /Users/gwynfox/coding-projects/moshi-prototypes/aquarium/build/bootloader && /Users/gwynfox/.espressif/tools/python/v6.1/venv/bin/python /Users/gwynfox/.espressif/v6.1/esp-idf/components/partition_table/check_sizes.py --offset 0x8000 bootloader 0x0 /Users/gwynfox/coding-projects/moshi-prototypes/aquarium/build/bootloader/bootloader.bin
+Bootloader binary size 0x5850 bytes. 0x27b0 bytes (31%) free.
+[3/5] No install step for 'bootloader'
+[4/5] Completed 'bootloader'
+[4/5] Running utility command for flash
+esptool --chip esp32s3 -p /dev/cu.usbmodem1101 -b 460800 --before=default-reset --after=hard-reset write-flash --flash-mode dio --flash-freq 80m --flash-size 16MB 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x10000 aquarium.bin --skip-flashed
+esptool v5.5.0
+Serial port /dev/cu.usbmodem1101:
+Connecting...
+[1A[2K[1A[2KConnected to ESP32-S3 on /dev/cu.usbmodem1101:
+Chip type:          ESP32-S3 (QFN56) (revision v0.2)
+Features:           Wi-Fi, BT 5 (LE), Dual Core + LP Core, 240MHz, Embedded PSRAM 8MB (AP_3v3)
+Crystal frequency:  40MHz
+USB mode:           USB-Serial/JTAG
+MAC:                28:84:85:55:5b:d8
+
+Uploading stub flasher...
+Running stub flasher...
+[1A[2K[1A[2KStub flasher running.
+Changing baud rate to 460800...
+Changed.
+
+Configuring flash size...
+
+Writing 'bootloader/bootloader.bin' at 0x00000000...
+SHA digest in image updated.
+Comparing flash contents against new data...
+[1A[2KFlash will be erased from 0x00000000 to 0x00005fff...
+Compressed 22608 bytes to 14472...
+[2KWriting at 0x00005850 [38;5;70m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[0m 100.0% 14.13kB/14.13kB [0s] 
+[1A[2K[1A[2KWrote 22608 bytes (14472 compressed) at 0x00000000 in 0.2 seconds (1015.9 kbit/s).
+Verifying written data...
+[1A[2KHash of data verified.
+
+Writing 'partition_table/partition-table.bin' at 0x00008000...
+Comparing flash contents against new data...
+[1A[2KFlash will be erased from 0x00008000 to 0x00008fff...
+Compressed 3072 bytes to 105...
+[2KWriting at 0x00008c00 [38;5;70m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[0m 100.0% 105B/105B [0s] 
+[1A[2K[1A[2KWrote 3072 bytes (105 compressed) at 0x00008000 in 0.0 seconds (510.8 kbit/s).
+Verifying written data...
+[1A[2KHash of data verified.
+
+Writing 'aquarium.bin' at 0x00010000...
+Comparing flash contents against new data...
+[1A[2KFlash will be erased from 0x00010000 to 0x0005afff...
+Compressed 304832 bytes to 150875...
+[2KWriting at 0x0002210e [38;5;197m━━━[0m[38;5;237m╺[0m[38;5;237m━━━━━━━━━━━━━━━━━━━━━━━━━━[0m  10.9% 16.00kB/147.34kB [0s] [2KWriting at 0x000315b9 [38;5;197m━━━━━━[0m[38;5;197m╸[0m[38;5;237m━━━━━━━━━━━━━━━━━━━━━━━[0m  21.7% 32.00kB/147.34kB [0s] [2KWriting at 0x00036e12 [38;5;197m━━━━━━━━━[0m[38;5;197m╸[0m[38;5;237m━━━━━━━━━━━━━━━━━━━━[0m  32.6% 48.00kB/147.34kB [0s] [2KWriting at 0x0003c32f [38;5;197m━━━━━━━━━━━━━[0m[38;5;237m╺[0m[38;5;237m━━━━━━━━━━━━━━━━[0m  43.4% 64.00kB/147.34kB [0s] [2KWriting at 0x0004216c [38;5;197m━━━━━━━━━━━━━━━━[0m[38;5;237m╺[0m[38;5;237m━━━━━━━━━━━━━[0m  54.3% 80.00kB/147.34kB [0s] [2KWriting at 0x00047a96 [38;5;197m━━━━━━━━━━━━━━━━━━━[0m[38;5;197m╸[0m[38;5;237m━━━━━━━━━━[0m  65.2% 96.00kB/147.34kB [0s] [2KWriting at 0x0004d63a [38;5;197m━━━━━━━━━━━━━━━━━━━━━━[0m[38;5;197m╸[0m[38;5;237m━━━━━━━[0m  76.0% 112.00kB/147.34kB [0s] [2KWriting at 0x00053405 [38;5;197m━━━━━━━━━━━━━━━━━━━━━━━━━━[0m[38;5;237m╺[0m[38;5;237m━━━[0m  86.9% 128.00kB/147.34kB [0s] [2KWriting at 0x00058d55 [38;5;197m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[0m[38;5;237m╺[0m  97.7% 144.00kB/147.34kB [0s] [2KWriting at 0x0005a6c0 [38;5;70m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[0m 100.0% 147.34kB/147.34kB [1s] 
+[1A[2K[1A[2KWrote 304832 bytes (150875 compressed) at 0x00010000 in 1.1 seconds (2223.1 kbit/s).
+Verifying written data...
+[1A[2KHash of data verified.
+
+Hard resetting via RTS pin...

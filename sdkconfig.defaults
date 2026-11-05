@@ -1,0 +1,15 @@
+# Settings applied when sdkconfig is first created.
+
+CONFIG_IDF_TARGET="esp32s3"
+
+# Both boards: 16 MB flash, and full CPU speed for smooth animation
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# Build for speed: the water is redrawn pixel by pixel every frame
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# Logs over the USB-C port
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

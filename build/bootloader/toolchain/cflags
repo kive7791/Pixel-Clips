@@ -1,0 +1,5 @@
+"-specs=/Users/gwynfox/coding-projects/moshi-prototypes/aquarium/build/bootloader/specs/picolibc.specs"
+-mlongcalls
+-fno-builtin-memcpy
+-fno-builtin-memset
+-fno-builtin-bzero
