@@ -1,0 +1,255 @@
+// Tilt calico cat + yarn hairclip with "friend" mode. ESP32-S3 1.9" 170x320 ST7789, TFT_eSPI.
+// Flash this SAME sketch on both clips. When they come close (ESP-NOW signal strength), the yarn pops away,
+// a heart appears, a visiting cat (different coat) walks on, and they lie down side by side. Tilt is ignored
+// while connected. When they separate, the visitor leaves and the yarn comes back.
+// Needs Arduino-ESP32 core 3.x. Keep cat_frames.h in the same folder.
+#include <TFT_eSPI.h>
+#include <Preferences.h>
+#include <WiFi.h>
+#include <esp_now.h>
+#include <esp_wifi.h>
+#include "cat_frames.h"
+#define BTN_PIN 0      // BOOT button: cycle color theme
+#define NEAR_DBM -60   // connect when smoothed signal is stronger than this (roughly arm's length)
+#define FAR_DBM  -72   // disconnect when weaker than this (gap = hysteresis). Tune on your hardware!
+#define MAGIC 0xCA7C
+#define W 80
+#define H 42
+#define S 4
+#define C(r,g,b) ((((r)&0xF8)<<8)|(((g)&0xFC)<<3)|((b)>>3))
+
+TFT_eSPI tft;
+uint16_t fb[W * H], rowbuf[W * S];
+
+// ---- THE ONLY MOTION INPUT: set from your IMU, -1 (tilt left) .. +1 (tilt right) ----
+float tilt = 0;
+
+// ---- Color themes: background + complementary yarn. Add rows for more. ----
+struct Theme { const char* name; uint8_t wall[3], border[3], yarn[3]; };
+const Theme THEMES[] = {
+  {"Midnight",    {52,60,104},   {150,160,210}, {110,220,200}},
+  {"Cocoa Blush", {152,108,82},  {240,216,190}, {255,140,178}},
+  {"Sky Meadow",  {138,200,238}, {236,248,255}, {120,208,100}},
+  {"Grape Soda",  {128,98,182},  {226,214,244}, {255,150,60}},
+};
+const int NTHEMES = sizeof(THEMES) / sizeof(THEMES[0]);
+int theme = 0;
+Preferences prefs;
+const uint16_t HEART = C(225,60,95), HEARTHI = C(255,190,205);
+uint16_t WALL, BASEB, FLOOR, PLANK, CREAM, YB, YD, YH, YO, THR;
+uint16_t mx(const uint8_t* c, float k) { return C((int)(c[0] * k), (int)(c[1] * k), (int)(c[2] * k)); }
+uint16_t lt(const uint8_t* c, float k) { return C((int)(c[0] + (255 - c[0]) * k), (int)(c[1] + (255 - c[1]) * k), (int)(c[2] + (255 - c[2]) * k)); }
+void setTheme(int i) {
+  theme = i % NTHEMES; const Theme& T = THEMES[theme];
+  WALL = mx(T.wall, 1); FLOOR = mx(T.wall, .93f); BASEB = PLANK = mx(T.wall, .85f); CREAM = mx(T.border, 1);
+  YB = mx(T.yarn, 1); YD = mx(T.yarn, .68f); YH = lt(T.yarn, .55f); YO = mx(T.yarn, .45f); THR = lt(T.yarn, .28f);
+}
+
+// ---- Visiting cat coats (recolors of the calico sprite: palette slots 2..8). Picked from the peer's MAC. ----
+const uint8_t COATS[3][7][3] = {
+  {{246,176,96},{230,148,66},{204,120,48},{160,88,36},{128,66,28},{255,218,160},{240,190,124}},      // ginger
+  {{176,188,206},{148,160,180},{120,132,154},{84,94,116},{64,72,92},{210,218,232},{188,198,216}},    // blue-gray
+  {{246,232,208},{226,208,178},{196,174,146},{112,80,62},{86,60,46},{210,176,140},{188,150,114}}};   // siamese
+uint16_t VPAL[10];
+void makeVisPal(int v) {
+  for (int i = 0; i < 10; i++) VPAL[i] = CAT_PAL[i];
+  for (int i = 0; i < 7; i++) VPAL[2 + i] = C(COATS[v][i][0], COATS[v][i][1], COATS[v][i][2]);
+}
+
+// ---- Proximity link (ESP-NOW broadcast beacons + RSSI) ----
+const uint8_t BCAST[6] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
+volatile int lastHeard = 0; volatile float rssiAvg = -100; uint8_t peerMac[6] = {0};
+bool linked = false, forceLink = false;   // send 'l' over Serial Monitor to toggle forceLink for bench testing
+void onRecv(const esp_now_recv_info_t* info, const uint8_t* d, int len) {
+  if (len < 2 || *(const uint16_t*)d != MAGIC) return;
+  float r = info->rx_ctrl->rssi;
+  rssiAvg = (millis() - lastHeard > 2500) ? r : rssiAvg * 0.7f + r * 0.3f;
+  lastHeard = millis(); memcpy(peerMac, info->src_addr, 6);
+}
+void netSetup() {
+  WiFi.mode(WIFI_STA); WiFi.disconnect(); esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
+  if (esp_now_init() != ESP_OK) { Serial.println("ESP-NOW init failed"); return; }
+  esp_now_register_recv_cb(onRecv);
+  esp_now_peer_info_t p = {}; memcpy(p.peer_addr, BCAST, 6); p.channel = 1; p.encrypt = false; esp_now_add_peer(&p);
+}
+void updateLink() {
+  if (forceLink) { linked = true; return; }
+  bool fresh = lastHeard && millis() - lastHeard < 2500;
+  if (!fresh) linked = false;
+  else if (!linked && rssiAvg > NEAR_DBM) linked = true;
+  else if (linked && rssiAvg < FAR_DBM) linked = false;
+}
+
+// ---- Actors ----
+enum { IDLE, WALK, PLAY, LAYDOWN, LAYING, GETUP };
+enum { SOLO, TOGETHER, LEAVE };
+struct Actor { float x; int dir, st, fi, ft; };
+Actor me = {26, 1, IDLE, 0, 0}, vis = {-20, 1, WALK, 0, 0};
+int mode = SOLO, still = 0, playCd = 0, hl = 0, ts = 1, exitDir = 1;
+bool visOn = false, meSeated = false, visSeated = false;
+float t = 0, yx = 52, yv = 0, rot = 0, yarnR = 5, hs = 0, hx, hy, mySeat, visSeat, tx[14], ty[14];
+uint32_t last = 0;
+
+inline void P(int x, int y, uint16_t c) { if ((unsigned)x < W && (unsigned)y < H) fb[y * W + x] = c; }
+inline void SH(int x, int y) { if ((unsigned)x < W && (unsigned)y < H) { uint16_t c = fb[y * W + x]; fb[y * W + x] = c - ((c >> 2) & 0x39E7); } }
+void shadow(float cx_, float cy_, float rx, float ry) {
+  for (int y = floorf(cy_ - ry); y <= ceilf(cy_ + ry); y++) for (int x = floorf(cx_ - rx); x <= ceilf(cx_ + rx); x++) {
+    float a = (x + .5f - cx_) / rx, b = (y + .5f - cy_) / ry; if (a * a + b * b <= 1) SH(x, y);
+  }
+}
+void setSt(Actor& a, int s) { if (a.st != s) { a.st = s; a.fi = 0; a.ft = 0; } }
+bool walkTo(Actor& a, float g) {   // walks only the way it faces; returns true on arrival
+  float d = g - a.x;
+  if (fabsf(d) <= 1.5f) { if (a.st == WALK) setSt(a, IDLE); return true; }
+  a.dir = d > 0 ? 1 : -1; setSt(a, WALK); a.x += a.dir * constrain(fabsf(d) * 0.12f, 0.3f, 1.0f);
+  return false;
+}
+void tick(Actor& a) {
+  if (++a.ft >= ST[a.st]) {
+    a.ft = 0; a.fi++;
+    if (&a == &me && a.st == PLAY && a.fi == 3) yv += a.dir * 0.4f;   // playful bat
+    if (a.fi >= SL[a.st]) {
+      if (a.st == PLAY || a.st == GETUP) setSt(a, IDLE);
+      else if (a.st == LAYDOWN) setSt(a, LAYING);
+      else a.fi = 0;
+    }
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BTN_PIN, INPUT_PULLUP);
+  prefs.begin("clip", false); setTheme(prefs.getUChar("theme", 0));
+  tft.init(); tft.setRotation(1); tft.setSwapBytes(true); tft.fillScreen(TFT_BLACK);
+  for (int i = 0; i < 14; i++) { tx[i] = yx - i * 1.5f; ty[i] = 33; }
+  netSetup();
+}
+
+void drawBackground() {
+  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+    uint16_t c = y < 26 ? WALL : (y == 26 ? BASEB : FLOOR);
+    if (y > 26 && (x + ((y >> 3) & 1) * 6) % 12 == 0) c = PLANK;
+    if ((x == 1 || x == W - 2) && y >= 1 && y <= H - 2) c = CREAM;
+    if ((y == 1 || y == H - 2) && x >= 1 && x <= W - 2) c = CREAM;
+    fb[y * W + x] = c;
+  }
+  for (int i = 0; i < 4; i++) { int a = (i & 1) ? W - 5 : 3, b = (i & 2) ? H - 5 : 3; for (int k = 0; k < 4; k++) P(a + (k & 1), b + (k >> 1), CREAM); }
+}
+
+void drawYarn() {
+  float s = yarnR / 5; if (s < 0.12f) return;
+  shadow(yx, 35, 7 * s, 1.5f * s + 0.3f);
+  if (fabsf(yv) > 0.1f) ts = yv > 0 ? 1 : -1;
+  tx[0] = yx - ts * 5 * s; ty[0] = 32;
+  for (int i = 1; i < 14; i++) {
+    tx[i] += (tx[i - 1] - ts * 1.6f - tx[i]) * 0.3f;
+    ty[i] += (33 + sinf(i * 0.7f + tx[i] * 0.2f) * 1.2f - ty[i]) * 0.3f;
+    if (s > 0.8f) P(tx[i], min(ty[i], 34.0f), THR);
+  }
+  float cr = cosf(rot), sr = sinf(rot); int cy0 = (int)(34 - 5 * s);
+  for (int dy = -5; dy <= 5; dy++) for (int dx = -5; dx <= 5; dx++) {
+    float u = dx / s, w = dy / s, d2 = u * u + w * w; if (d2 > 26) continue;
+    uint16_t c = YB;
+    if (((int)floorf((u * cr + w * sr + d2 * 0.04f) * 0.55f + 60)) % 3 == 0) c = YD;
+    if (u + w > 3) c = YD;
+    if (u + w < -5 && d2 < 18) c = YH;
+    if (d2 > 17) c = YO;
+    P((int)yx + dx, cy0 + dy, c);
+  }
+}
+
+void drawActor(Actor& a, const uint16_t* pal) {
+  shadow(a.x, 35, 11, 1.8f);
+  const uint8_t* f = CAT_FR[SQ[a.st][a.fi]];
+  int ox = (int)a.x - 10, oy = 16 - ((a.st == WALK && (a.fi & 1)) ? 1 : 0);
+  for (int r = 0; r < CH; r++) for (int c = 0; c < CW; c++) {
+    uint8_t v = f[r * CW + c]; if (v) P(ox + (a.dir > 0 ? c : CW - 1 - c), oy + r, pal[v]);
+  }
+}
+
+void drawHearts() {
+  const char* big[7] = {".hhh.hhh.", "hwhhhhhhh", "hhhhhhhhh", ".hhhhhhh.", "..hhhhh..", "...hhh...", "....h...."};
+  const char* sm[4] = {".h.h.", "hhhhh", ".hhh.", "..h.."};
+  int bob = (int)roundf(sinf(t * 4));
+  if (hs > 0.6f) { for (int r = 0; r < 7; r++) for (int c = 0; c < 9; c++) { char ch = big[r][c]; if (ch != '.') P(36 + c, 4 + bob + r, ch == 'w' ? HEARTHI : HEART); } }
+  else if (hs > 0.15f) { for (int r = 0; r < 4; r++) for (int c = 0; c < 5; c++) if (sm[r][c] == 'h') P(38 + c, 6 + bob + r, HEART); }
+  if (hl > 0) {   // small floating hearts
+    hy -= 0.2f; hl--;
+    for (int r = 0; r < 4; r++) for (int c = 0; c < 5; c++) if (sm[r][c] == 'h') P(hx + c, hy + r, HEART);
+  }
+}
+
+void startTogether() {
+  mode = TOGETHER; bool right = me.x < 40;          // visitor enters from the side away from my cat
+  vis.x = right ? 94 : -14; vis.dir = right ? -1 : 1; vis.st = WALK; vis.fi = vis.ft = 0; visOn = true;
+  exitDir = right ? 1 : -1; mySeat = right ? 29 : 51; visSeat = right ? 51 : 29;
+  meSeated = visSeated = false; makeVisPal(peerMac[5] % 3);
+}
+
+void update() {
+  updateLink();
+  if (mode == SOLO) {
+    yarnR += (5 - yarnR) * 0.2f; if (yarnR > 4.9f) yarnR = 5;
+    float tl = fabsf(tilt) < 0.08f ? 0 : tilt;      // dead zone
+    yv += tl * 0.05f; yv *= 0.975f; yx += yv; rot += yv / 5.0f;
+    if (yx < 6) { yx = 6; yv *= -0.5f; } if (yx > 74) { yx = 74; yv *= -0.5f; }
+    bool awake = fabsf(tl) > 0.15f || fabsf(yv) > 0.25f;
+    if (playCd > 0) playCd--;
+    if (me.st == LAYING) { if (awake) setSt(me, GETUP); }
+    else if (me.st != LAYDOWN && me.st != GETUP) {
+      if (yx > me.x + 3) me.dir = 1; else if (yx < me.x - 3) me.dir = -1;
+      float ahead = ((yx - me.dir * 19) - me.x) * me.dir;   // never walk backward
+      bool want = ahead > 1.5f;
+      if (want) { setSt(me, WALK); me.x += me.dir * constrain(ahead * 0.12f, 0.0f, 1.0f); }
+      else if (me.st == WALK) setSt(me, IDLE);
+      if (me.st == IDLE && playCd == 0 && fabsf(yv) > 0.3f && fabsf(yx - me.x) < 26) {
+        setSt(me, PLAY); playCd = 60; hx = me.x + me.dir * 8; hy = 8; hl = 40;
+      }
+      still = (!awake && !want) ? still + 1 : 0;
+      if (still > 150) { setSt(me, LAYDOWN); still = 0; }
+    }
+    me.x = constrain(me.x, 12, 68);
+    if (linked) startTogether();
+  } else if (mode == TOGETHER) {                        // tilt ignored
+    yarnR *= 0.8f; if (yarnR < 0.3f) yarnR = 0;
+    if (!meSeated) {
+      if (me.st == LAYING) setSt(me, GETUP);
+      else if (me.st != LAYDOWN && me.st != GETUP && me.st != PLAY && walkTo(me, mySeat)) { me.dir = mySeat < 40 ? 1 : -1; setSt(me, LAYDOWN); meSeated = true; }
+    }
+    if (!visSeated && walkTo(vis, visSeat)) { vis.dir = visSeat < 40 ? 1 : -1; setSt(vis, LAYDOWN); visSeated = true; }
+    if (hl <= 0 && random(0, 90) == 0) { hx = 38 + random(-6, 6); hy = 14; hl = 40; }
+    if (!linked) mode = LEAVE;
+  } else {                                              // LEAVE: visitor walks off, then yarn returns
+    if (me.st == LAYING) setSt(me, GETUP); else if (me.st == WALK) setSt(me, IDLE);
+    if (vis.st == LAYING) setSt(vis, GETUP);
+    else if (vis.st == IDLE || vis.st == WALK) {
+      vis.dir = exitDir; setSt(vis, WALK); vis.x += exitDir * 0.8f;
+      if (vis.x < -14 || vis.x > 94) { visOn = false; mode = SOLO; yx = constrain(me.x + me.dir * 19, 8, 72); yv = 0; yarnR = 0; still = 0; }
+    }
+  }
+  hs += ((mode == TOGETHER ? 1 : 0) - hs) * 0.15f;
+  tick(me); if (visOn) tick(vis);
+  drawBackground(); drawYarn(); drawActor(me, CAT_PAL); if (visOn) drawActor(vis, VPAL); drawHearts();
+}
+
+void present() {
+  tft.startWrite();
+  for (int y = 0; y < H; y++) {
+    for (int x = 0; x < W; x++) for (int k = 0; k < S; k++) rowbuf[x * S + k] = fb[y * W + x];
+    for (int k = 0; k < S; k++) tft.pushImage(0, y * S + k, W * S, 1, rowbuf);
+  }
+  tft.endWrite();
+}
+
+void loop() {
+  static bool wasDown = false; static uint32_t lastPress = 0, lastBeacon = 0;
+  bool down = digitalRead(BTN_PIN) == LOW;
+  if (down && !wasDown && millis() - lastPress > 250) { lastPress = millis(); setTheme(theme + 1); prefs.putUChar("theme", theme); }
+  wasDown = down;
+  if (Serial.available() && Serial.read() == 'l') { forceLink = !forceLink; Serial.println(forceLink ? "force link ON" : "force link OFF"); }
+  if (millis() - lastBeacon > 400) { lastBeacon = millis(); uint16_t m = MAGIC; esp_now_send(BCAST, (uint8_t*)&m, 2); }
+  if (millis() - last < 33) return;  // ~30 fps
+  last = millis(); t += 1.0f / 30;
+  tilt = sinf(millis() / 2500.0f);   // DEMO ONLY: replace with IMU value (low-pass filtered)
+  update(); present();
+}
