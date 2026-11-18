@@ -1,9 +1,16 @@
+/* 
+  important:
+  pitch = value for how far head is tilted forward/back 
+  roll = value for how far head is tilted left/right 
+*/
+
 /*
   TiltSensor.ino  -  Interactive hair clip: tilt states + head gestures
   Board: Waveshare ESP32-S3 1.9" LCD (QMI8658 IMU)
 
   WHAT IT DETECTS
     Tilt states (head held at an angle):  NEUTRAL, FORWARD, BACK, LEFT, RIGHT
+    * this script currently switches into a new state when dectects tilt held for TILT_HOLD_MS *
     Gestures (quick movements):           NOD (yes), SHAKE (no)
 
   HOW TO USE
@@ -34,7 +41,7 @@ const int   FORWARD_AXIS    = 1;      // board axis pointing toward your face: 0
 const float FORWARD_SIGN    = 1.0;    // 1 or -1
 const bool  FLIP_LEFT_RIGHT = false;
 
-// ---- What to print ----
+// ---- What to print in serial monitor ----
 // 0 = events only ("TILT: LEFT", "GESTURE: NOD")
 // 1 = events + live readout 5x/second (good for setup)
 // 2 = numbers for Tools > Serial Plotter (good for tuning gestures)
