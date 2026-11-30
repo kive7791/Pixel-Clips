@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Clip To-Do ♡</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body><div class="spark" aria-hidden="true"><span style="left:6%;top:9%">✦</span><span style="left:90%;top:13%;animation-delay:-1s">♡</span><span style="left:10%;top:58%;animation-delay:-2s">★</span><span style="left:93%;top:66%;animation-delay:-.5s">✦</span><span style="left:48%;top:3%;animation-delay:-1.5s">♡</span><span style="left:4%;top:88%;animation-delay:-2.4s">♡</span><span style="left:88%;top:92%;animation-delay:-.8s">★</span></div>
+<main>
+<header>
+ <div class="hero">
+  <svg class="cat" viewBox="0 0 72 64" aria-hidden="true"><path d="M12 26 L14 4 L30 16 Z" fill="#ffb26b"/><path d="M60 26 L58 4 L42 16 Z" fill="#ffb26b"/><path d="M16 22 L17 10 L25 16 Z" fill="#ff9fb8"/><path d="M56 22 L55 10 L47 16 Z" fill="#ff9fb8"/><ellipse cx="36" cy="36" rx="28" ry="23" fill="#ffd9ac"/><path d="M36 14 q-3.5 6 0 10 q3.5 -4 0 -10" fill="#ffb26b"/><g class="eyes"><ellipse cx="25" cy="35" rx="3.6" ry="4.6" fill="#4a3340"/><ellipse cx="47" cy="35" rx="3.6" ry="4.6" fill="#4a3340"/><circle cx="26.4" cy="33.4" r="1.4" fill="#fff"/><circle cx="48.4" cy="33.4" r="1.4" fill="#fff"/></g><ellipse cx="16.5" cy="43" rx="5" ry="3" fill="#ff9fb8" opacity=".75"/><ellipse cx="55.5" cy="43" rx="5" ry="3" fill="#ff9fb8" opacity=".75"/><path d="M33 41 h6 l-3 3.5 z" fill="#ff7fa0"/><path d="M36 44.5 q-3 4 -6 1 M36 44.5 q3 4 6 1" stroke="#4a3340" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M5 38 h9 M5 43 l9 -2 M67 38 h-9 M67 43 l-9 -2" stroke="#4a3340" stroke-width="1.2" opacity=".45" stroke-linecap="round"/><ellipse cx="22" cy="60.5" rx="8" ry="3.8" fill="#ffd9ac"/><ellipse cx="50" cy="60.5" rx="8" ry="3.8" fill="#ffd9ac"/></svg>
+  <div class="bubble" id="say">meow! add your first task~</div>
+ </div>
+ <h1><span>✦</span> Clip To-Do <span>✦</span></h1>
+ <div class="ctl"><span class="pill" id="pill"><span class="dot"></span><span id="st">Clip is napping 💤</span></span>
+ <button class="btn" id="conn">Connect clip 🎀</button><button class="btn ghost" id="demo">Try demo ✨</button></div>
+</header>
+<div id="msg"></div>
+
+<section class="card">
+ <div class="row"><input type="text" id="in" maxlength="30" placeholder="What’s on your mind? ✎" autocomplete="off"><button class="btn" id="add">Add ♡</button></div>
+ <ul id="list"></ul>
+ <div class="bar"><i id="prog"></i></div>
+ <div class="meta"><span id="cnt"></span><span id="lim"></span><button id="clr">Clear completed ✧</button></div>
+</section>
+
+<section class="card">
+ <h2>Your clip’s tiny screen 🐾</h2>
+ <p class="hint" id="shint">A live preview of the clip’s screen. Tasks are limited to 30 plain characters (letters, numbers, basic symbols), and the clip shows 5 at a time.</p>
+ <div class="scr" id="scr"></div>
+</section>
+
+<section class="card">
+ <details><summary>Activity log</summary><pre id="log">Nothing yet.</pre></details>
+ <details style="margin-top:10px"><summary>Bluetooth protocol (for the firmware)</summary>
+<pre>Nordic UART-style service, text lines ending in \n:
+Service  6e400001-b5a3-f393-e0a9-e50e24dcca9e
+RX (write)  6e400002-…  page → clip
+TX (notify) 6e400003-…  clip → page
+
+Page → clip
+  CLR                 start a new list
+  ADD|id|done|text    one task (done = 0 or 1)
+  END                 list complete, redraw
+
+Clip → page
+  CHK|id|done         task checked/unchecked on the clip
+  REQ                 button pressed, page re-sends the list
+
+Advertise the service UUID so the page can find it.
+Messages are sent in 20-byte pieces; join until \n.</pre></details>
+</section>
+</main>
+<script src="script.js" defer></script></body></html>
