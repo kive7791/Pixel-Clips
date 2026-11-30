@@ -1,6 +1,6 @@
 # Pixel Clips — Interactive ESP32-S3 Hair Clips
 
-A project that involves building two interactive ESP32-S3 hair clips with animated cats on small LCD screens. Each clip responds to head tilts by moving a ball of yarn. The clips communicate using ESP-NOW; when they detect and confirm one another, the solo animation changes to a friendship animation with two cats. When communication is lost, the clips return to the solo animation.
+A project that involves building two interactive ESP32-S3 hair clips with animated cats on small screens. Each clip responds to head tilts by moving a ball of yarn. The clips communicate using ESP-NOW; when they detect and confirm one another, the solo animation changes to a friendship animation with two cats. When communication is lost, the clips return to the solo animation.
 
 ## Daily tasks website
 

@@ -31,25 +31,31 @@
 #include "TaskBLE.h"
 
 // These numeric values index SQ, SL, and ST in cat_frames.h.
-enum CatState : int { IDLE = 0,
-                      WALK = 1,
-                      PLAY = 2,
-                      LAYDOWN = 3,
-                      LAYING = 4,
-                      GETUP = 5,
-                      SIT = 6 };
-enum FriendMode : int { SOLO = 0,
-                        TOGETHER = 1,
-                        LEAVE = 2 };
+enum CatState : int
+{
+  IDLE = 0,
+  WALK = 1,
+  PLAY = 2,
+  LAYDOWN = 3,
+  LAYING = 4,
+  GETUP = 5,
+  SIT = 6
+};
+enum FriendMode : int
+{
+  SOLO = 0,
+  TOGETHER = 1,
+  LEAVE = 2
+};
 #define W 80
 #define H 42
 #define S 4
-#define C(r, g, b) ((((r)&0xF8) << 8) | (((g)&0xFC) << 3) | ((b) >> 3))
+#define C(r, g, b) ((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3))
 
 // ---- Display (Waveshare ESP32-S3-LCD-1.9, ST7789V2 170x320 over SPI) ----
-#define PINSET 2       // 1 = pins from Waveshare's Arduino demo.
-#define LCD_IPS false  // if colors look inverted (black<->white), change to true
-#define LCD_BL -1      // backlight GPIO if your board needs one (Waveshare's demo uses none)
+#define PINSET 2      // 1 = pins from Waveshare's Arduino demo.
+#define LCD_IPS false // if colors look inverted (black<->white), change to true
+#define LCD_BL -1     // backlight GPIO if your board needs one (Waveshare's demo uses none)
 #if PINSET == 1
 #define LCD_DC 6
 #define LCD_CS 7
@@ -66,33 +72,37 @@ enum FriendMode : int { SOLO = 0,
 Arduino_DataBus *bus = new Arduino_HWSPI(LCD_DC, LCD_CS, LCD_SCK, LCD_MOSI);
 Arduino_GFX *gfx = new Arduino_ST7789(bus, LCD_RST, 0 /*rotation*/, LCD_IPS, 170, 320, 35, 0, 35, 0);
 
-#define STRIP 6  // scene rows drawn per transfer (6 rows x 4 = 24 screen rows)
+#define STRIP 6 // scene rows drawn per transfer (6 rows x 4 = 24 screen rows)
 uint16_t fb[W * H], strip[W * S * S * STRIP];
 
 float tilt = 0;
 // ---- Color themes: background + complementary yarn. Add rows for more. ----
-struct Theme {
+struct Theme
+{
   const char *name;
   uint8_t wall[3], border[3], yarn[3];
 };
 const Theme THEMES[] = {
-  { "Midnight", { 52, 60, 104 }, { 150, 160, 210 }, { 110, 220, 200 } },
-  { "Cocoa Blush", { 152, 108, 82 }, { 240, 216, 190 }, { 255, 140, 178 } },
-  { "Sky Meadow", { 138, 200, 238 }, { 236, 248, 255 }, { 120, 208, 100 } },
-  { "Grape Soda", { 128, 98, 182 }, { 226, 214, 244 }, { 255, 150, 60 } },
+    {"Midnight", {52, 60, 104}, {150, 160, 210}, {110, 220, 200}},
+    {"Cocoa Blush", {152, 108, 82}, {240, 216, 190}, {255, 140, 178}},
+    {"Sky Meadow", {138, 200, 238}, {236, 248, 255}, {120, 208, 100}},
+    {"Grape Soda", {128, 98, 182}, {226, 214, 244}, {255, 150, 60}},
 };
 const int NTHEMES = sizeof(THEMES) / sizeof(THEMES[0]);
 int theme = 0;
 Preferences prefs;
 const uint16_t HEART = C(225, 60, 95), HEARTHI = C(255, 190, 205);
 uint16_t WALL, BASEB, FLOOR, PLANK, CREAM, YB, YD, YH, YO, THR;
-uint16_t mx(const uint8_t *c, float k) {
+uint16_t mx(const uint8_t *c, float k)
+{
   return C((int)(c[0] * k), (int)(c[1] * k), (int)(c[2] * k));
 }
-uint16_t lt(const uint8_t *c, float k) {
+uint16_t lt(const uint8_t *c, float k)
+{
   return C((int)(c[0] + (255 - c[0]) * k), (int)(c[1] + (255 - c[1]) * k), (int)(c[2] + (255 - c[2]) * k));
 }
-void setTheme(int i) {
+void setTheme(int i)
+{
   theme = i % NTHEMES;
   const Theme &T = THEMES[theme];
   WALL = mx(T.wall, 1);
@@ -106,14 +116,14 @@ void setTheme(int i) {
   THR = lt(T.yarn, .28f);
 }
 
-//Visiting cat coats (recolors of the calico sprite: palette slots 2..8).
+// Visiting cat coats (recolors of the calico sprite: palette slots 2..8).
 const uint8_t COATS[3][7][3] = {
-  { { 246, 176, 96 }, { 230, 148, 66 }, { 204, 120, 48 }, { 160, 88, 36 }, { 128, 66, 28 }, { 255, 218, 160 }, { 240, 190, 124 } },    // ginger
-  { { 176, 188, 206 }, { 148, 160, 180 }, { 120, 132, 154 }, { 84, 94, 116 }, { 64, 72, 92 }, { 210, 218, 232 }, { 188, 198, 216 } },  // blue-gray
-  { { 246, 232, 208 }, { 226, 208, 178 }, { 196, 174, 146 }, { 112, 80, 62 }, { 86, 60, 46 }, { 210, 176, 140 }, { 188, 150, 114 } }
-};  // siamese
+    {{246, 176, 96}, {230, 148, 66}, {204, 120, 48}, {160, 88, 36}, {128, 66, 28}, {255, 218, 160}, {240, 190, 124}},    // ginger
+    {{176, 188, 206}, {148, 160, 180}, {120, 132, 154}, {84, 94, 116}, {64, 72, 92}, {210, 218, 232}, {188, 198, 216}},  // blue-gray
+    {{246, 232, 208}, {226, 208, 178}, {196, 174, 146}, {112, 80, 62}, {86, 60, 46}, {210, 176, 140}, {188, 150, 114}}}; // siamese
 uint16_t VPAL[10];
-void makeVisPal(int v) {
+void makeVisPal(int v)
+{
   for (int i = 0; i < 10; i++)
     VPAL[i] = CAT_PAL[i];
   for (int i = 0; i < 7; i++)
@@ -123,40 +133,49 @@ void makeVisPal(int v) {
 static bool linked = false;
 static uint8_t peerMac[6] = {};
 // ---- Actors ----
-Actor me = { 26, 1, IDLE, 0, 0 }, vis = { -20, 1, WALK, 0, 0 };
+Actor me = {26, 1, IDLE, 0, 0}, vis = {-20, 1, WALK, 0, 0};
 int mode = SOLO, still = 0, playCd = 0, hl = 0, ts = 1, exitDir = 1;
 bool visOn = false, meSeated = false, visSeated = false;
 float t = 0, yx = 52, yv = 0, rot = 0, yarnR = 5, hs = 0, hx, hy, mySeat, visSeat, tx[14], ty[14];
 uint32_t last = 0;
 
-inline void P(int x, int y, uint16_t c) {
+inline void P(int x, int y, uint16_t c)
+{
   if ((unsigned)x < W && (unsigned)y < H)
     fb[y * W + x] = c;
 }
-inline void SH(int x, int y) {
-  if ((unsigned)x < W && (unsigned)y < H) {
+inline void SH(int x, int y)
+{
+  if ((unsigned)x < W && (unsigned)y < H)
+  {
     uint16_t c = fb[y * W + x];
     fb[y * W + x] = c - ((c >> 2) & 0x39E7);
   }
 }
-void shadow(float cx_, float cy_, float rx, float ry) {
+void shadow(float cx_, float cy_, float rx, float ry)
+{
   for (int y = floorf(cy_ - ry); y <= ceilf(cy_ + ry); y++)
-    for (int x = floorf(cx_ - rx); x <= ceilf(cx_ + rx); x++) {
+    for (int x = floorf(cx_ - rx); x <= ceilf(cx_ + rx); x++)
+    {
       float a = (x + .5f - cx_) / rx, b = (y + .5f - cy_) / ry;
       if (a * a + b * b <= 1)
         SH(x, y);
     }
 }
-void setSt(Actor &a, int s) {
-  if (a.st != s) {
+void setSt(Actor &a, int s)
+{
+  if (a.st != s)
+  {
     a.st = s;
     a.fi = 0;
     a.ft = 0;
   }
 }
-bool walkTo(Actor &a, float g) {  // walks only the way it faces; returns true on arrival
+bool walkTo(Actor &a, float g)
+{ // walks only the way it faces; returns true on arrival
   float d = g - a.x;
-  if (fabsf(d) <= 1.5f) {
+  if (fabsf(d) <= 1.5f)
+  {
     if (a.st == WALK)
       setSt(a, IDLE);
     return true;
@@ -166,13 +185,16 @@ bool walkTo(Actor &a, float g) {  // walks only the way it faces; returns true o
   a.x += a.dir * constrain(fabsf(d) * 0.12f, 0.3f, 1.0f);
   return false;
 }
-void tick(Actor &a) {
-  if (++a.ft >= ST[a.st]) {
+void tick(Actor &a)
+{
+  if (++a.ft >= ST[a.st])
+  {
     a.ft = 0;
     a.fi++;
     if (&a == &me && a.st == PLAY && a.fi == 3)
-      yv += a.dir * 0.4f;  // playful bat
-    if (a.fi >= SL[a.st]) {
+      yv += a.dir * 0.4f; // playful bat
+    if (a.fi >= SL[a.st])
+    {
       if (a.st == PLAY || a.st == GETUP)
         setSt(a, IDLE);
       else if (a.st == LAYDOWN)
@@ -182,16 +204,19 @@ void tick(Actor &a) {
     }
   }
 }
-void initDisplay() {
-  if (LCD_BL >= 0) {
+void initDisplay()
+{
+  if (LCD_BL >= 0)
+  {
     pinMode(LCD_BL, OUTPUT);
     digitalWrite(LCD_BL, HIGH);
   }
   if (!gfx->begin())
     Serial.println("gfx->begin() failed - check the display pins");
-  gfx->setRotation(1);                                  // landscape 320x170 (use 3 if it looks upside down)
-  const uint16_t cols[3] = { 0xF800, 0x07E0, 0x001F };  // self-test at boot: red, green, blue
-  for (int i = 0; i < 3; i++) {
+  gfx->setRotation(1);                               // landscape 320x170 (use 3 if it looks upside down)
+  const uint16_t cols[3] = {0xF800, 0x07E0, 0x001F}; // self-test at boot: red, green, blue
+  for (int i = 0; i < 3; i++)
+  {
     gfx->fillScreen(cols[i]);
     delay(250);
   }
@@ -199,8 +224,10 @@ void initDisplay() {
   Serial.println("Display ready");
 }
 
-void onGesture(int g) {
-  if (g == 2) {
+void onGesture(int g)
+{
+  if (g == 2)
+  {
     animationNextTheme();
     return;
   }
@@ -210,9 +237,11 @@ void onGesture(int g) {
   if (mode == SOLO && (me.st == IDLE || me.st == WALK))
     setSt(me, PLAY);
 }
-void drawBackground() {
+void drawBackground()
+{
   for (int y = 0; y < H; y++)
-    for (int x = 0; x < W; x++) {
+    for (int x = 0; x < W; x++)
+    {
       uint16_t c = y < 26 ? WALL : (y == 26 ? BASEB : FLOOR);
       if (y > 26 && (x + ((y >> 3) & 1) * 6) % 12 == 0)
         c = PLANK;
@@ -222,14 +251,16 @@ void drawBackground() {
         c = CREAM;
       fb[y * W + x] = c;
     }
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 4; i++)
+  {
     int a = (i & 1) ? W - 5 : 3, b = (i & 2) ? H - 5 : 3;
     for (int k = 0; k < 4; k++)
       P(a + (k & 1), b + (k >> 1), CREAM);
   }
 }
 
-void drawYarn() {
+void drawYarn()
+{
   float s = yarnR / 5;
   if (s < 0.12f)
     return;
@@ -238,7 +269,8 @@ void drawYarn() {
     ts = yv > 0 ? 1 : -1;
   tx[0] = yx - ts * 5 * s;
   ty[0] = 32;
-  for (int i = 1; i < 14; i++) {
+  for (int i = 1; i < 14; i++)
+  {
     tx[i] += (tx[i - 1] - ts * 1.6f - tx[i]) * 0.3f;
     ty[i] += (33 + sinf(i * 0.7f + tx[i] * 0.2f) * 1.2f - ty[i]) * 0.3f;
     if (s > 0.8f)
@@ -247,7 +279,8 @@ void drawYarn() {
   float cr = cosf(rot), sr = sinf(rot);
   int cy0 = (int)(34 - 5 * s);
   for (int dy = -5; dy <= 5; dy++)
-    for (int dx = -5; dx <= 5; dx++) {
+    for (int dx = -5; dx <= 5; dx++)
+    {
       float u = dx / s, w = dy / s, d2 = u * u + w * w;
       if (d2 > 26)
         continue;
@@ -264,36 +297,44 @@ void drawYarn() {
     }
 }
 
-void drawActor(Actor &a, const uint16_t *pal) {
+void drawActor(Actor &a, const uint16_t *pal)
+{
   shadow(a.x, 35, 11, 1.8f);
   const uint8_t *f = CAT_FR[SQ[a.st][a.fi]];
   int ox = (int)a.x - 10, oy = 16 - ((a.st == WALK && (a.fi & 1)) ? 1 : 0);
   for (int r = 0; r < CH; r++)
-    for (int c = 0; c < CW; c++) {
+    for (int c = 0; c < CW; c++)
+    {
       uint8_t v = f[r * CW + c];
       if (v)
         P(ox + (a.dir > 0 ? c : CW - 1 - c), oy + r, pal[v]);
     }
 }
 
-void drawHearts() {
-  const char *big[7] = { ".hhh.hhh.", "hwhhhhhhh", "hhhhhhhhh", ".hhhhhhh.", "..hhhhh..", "...hhh...", "....h...." };
-  const char *sm[4] = { ".h.h.", "hhhhh", ".hhh.", "..h.." };
+void drawHearts()
+{
+  const char *big[7] = {".hhh.hhh.", "hwhhhhhhh", "hhhhhhhhh", ".hhhhhhh.", "..hhhhh..", "...hhh...", "....h...."};
+  const char *sm[4] = {".h.h.", "hhhhh", ".hhh.", "..h.."};
   int bob = (int)roundf(sinf(t * 4));
-  if (hs > 0.6f) {
+  if (hs > 0.6f)
+  {
     for (int r = 0; r < 7; r++)
-      for (int c = 0; c < 9; c++) {
+      for (int c = 0; c < 9; c++)
+      {
         char ch = big[r][c];
         if (ch != '.')
           P(36 + c, 4 + bob + r, ch == 'w' ? HEARTHI : HEART);
       }
-  } else if (hs > 0.15f) {
+  }
+  else if (hs > 0.15f)
+  {
     for (int r = 0; r < 4; r++)
       for (int c = 0; c < 5; c++)
         if (sm[r][c] == 'h')
           P(38 + c, 6 + bob + r, HEART);
   }
-  if (hl > 0) {  // small floating hearts
+  if (hl > 0)
+  { // small floating hearts
     hy -= 0.2f;
     hl--;
     for (int r = 0; r < 4; r++)
@@ -303,9 +344,10 @@ void drawHearts() {
   }
 }
 
-void startTogether() {
+void startTogether()
+{
   mode = TOGETHER;
-  bool right = me.x < 40;  // visitor enters from the side away from my cat
+  bool right = me.x < 40; // visitor enters from the side away from my cat
   vis.x = right ? 94 : -14;
   vis.dir = right ? -1 : 1;
   vis.st = WALK;
@@ -318,43 +360,53 @@ void startTogether() {
   makeVisPal(peerMac[5] % 3);
 }
 
-void update() {
-  if (mode == SOLO) {
+void update()
+{
+  if (mode == SOLO)
+  {
     yarnR += (5 - yarnR) * 0.2f;
     if (yarnR > 4.9f)
       yarnR = 5;
-    float tl = fabsf(tilt) < 0.08f ? 0 : tilt;  // dead zone
+    float tl = fabsf(tilt) < 0.08f ? 0 : tilt; // dead zone
     yv += tl * 0.05f;
     yv *= 0.975f;
     yx += yv;
     rot += yv / 5.0f;
-    if (yx < 6) {
+    if (yx < 6)
+    {
       yx = 6;
       yv *= -0.5f;
     }
-    if (yx > 74) {
+    if (yx > 74)
+    {
       yx = 74;
       yv *= -0.5f;
     }
     bool awake = fabsf(tl) > 0.15f || fabsf(yv) > 0.25f;
     if (playCd > 0)
       playCd--;
-    if (me.st == LAYING) {
+    if (me.st == LAYING)
+    {
       if (awake)
         setSt(me, GETUP);
-    } else if (me.st != LAYDOWN && me.st != GETUP) {
+    }
+    else if (me.st != LAYDOWN && me.st != GETUP)
+    {
       if (yx > me.x + 3)
         me.dir = 1;
       else if (yx < me.x - 3)
         me.dir = -1;
-      float ahead = ((yx - me.dir * 19) - me.x) * me.dir;  // never walk backward
+      float ahead = ((yx - me.dir * 19) - me.x) * me.dir; // never walk backward
       bool want = ahead > 1.5f;
-      if (want) {
+      if (want)
+      {
         setSt(me, WALK);
         me.x += me.dir * constrain(ahead * 0.12f, 0.0f, 1.0f);
-      } else if (me.st == WALK)
+      }
+      else if (me.st == WALK)
         setSt(me, IDLE);
-      if (me.st == IDLE && playCd == 0 && fabsf(yv) > 0.3f && fabsf(yx - me.x) < 26) {
+      if (me.st == IDLE && playCd == 0 && fabsf(yv) > 0.3f && fabsf(yx - me.x) < 26)
+      {
         setSt(me, PLAY);
         playCd = 60;
         hx = me.x + me.dir * 8;
@@ -362,7 +414,8 @@ void update() {
         hl = 40;
       }
       still = (!awake && !want) ? still + 1 : 0;
-      if (still > 150) {
+      if (still > 150)
+      {
         setSt(me, LAYDOWN);
         still = 0;
       }
@@ -370,43 +423,53 @@ void update() {
     me.x = constrain(me.x, 12, 68);
     if (linked)
       startTogether();
-  } else if (mode == TOGETHER) {  // tilt ignored
+  }
+  else if (mode == TOGETHER)
+  { // tilt ignored
     yarnR *= 0.8f;
     if (yarnR < 0.3f)
       yarnR = 0;
-    if (!meSeated) {
+    if (!meSeated)
+    {
       if (me.st == LAYING)
         setSt(me, GETUP);
-      else if (me.st != LAYDOWN && me.st != GETUP && me.st != PLAY && walkTo(me, mySeat)) {
+      else if (me.st != LAYDOWN && me.st != GETUP && me.st != PLAY && walkTo(me, mySeat))
+      {
         me.dir = mySeat < 40 ? 1 : -1;
         setSt(me, LAYDOWN);
         meSeated = true;
       }
     }
-    if (!visSeated && walkTo(vis, visSeat)) {
+    if (!visSeated && walkTo(vis, visSeat))
+    {
       vis.dir = visSeat < 40 ? 1 : -1;
       setSt(vis, LAYDOWN);
       visSeated = true;
     }
-    if (hl <= 0 && random(0, 90) == 0) {
+    if (hl <= 0 && random(0, 90) == 0)
+    {
       hx = 38 + random(-6, 6);
       hy = 14;
       hl = 40;
     }
     if (!linked)
       mode = LEAVE;
-  } else {  // LEAVE: visitor walks off, then yarn returns
+  }
+  else
+  { // LEAVE: visitor walks off, then yarn returns
     if (me.st == LAYING)
       setSt(me, GETUP);
     else if (me.st == WALK)
       setSt(me, IDLE);
     if (vis.st == LAYING)
       setSt(vis, GETUP);
-    else if (vis.st == IDLE || vis.st == WALK) {
+    else if (vis.st == IDLE || vis.st == WALK)
+    {
       vis.dir = exitDir;
       setSt(vis, WALK);
       vis.x += exitDir * 0.8f;
-      if (vis.x < -14 || vis.x > 94) {
+      if (vis.x < -14 || vis.x > 94)
+      {
         visOn = false;
         mode = SOLO;
         yx = constrain(me.x + me.dir * 19, 8, 72);
@@ -428,12 +491,16 @@ void update() {
   drawHearts();
 }
 
-void present() {
-  for (int y0 = 0; y0 < H; y0 += STRIP) {
+void present()
+{
+  for (int y0 = 0; y0 < H; y0 += STRIP)
+  {
     uint16_t *p = strip;
     int y1 = min(y0 + STRIP, H);
-    for (int y = y0; y < y1; y++) {
-      for (int x = 0; x < W; x++) {
+    for (int y = y0; y < y1; y++)
+    {
+      for (int x = 0; x < W; x++)
+      {
         uint16_t c = fb[y * W + x];
         uint16_t *q = p + x * S;
         q[0] = q[1] = q[2] = q[3] = c;
@@ -446,33 +513,38 @@ void present() {
   }
 }
 
-void animationBegin() {
+void animationBegin()
+{
   prefs.begin("clip", false);
   setTheme(prefs.getUChar("theme", 0));
   initDisplay();
-  for (int i = 0; i < 14; i++) {
+  for (int i = 0; i < 14; i++)
+  {
     tx[i] = yx - i * 1.5f;
     ty[i] = 33;
   }
 }
-void animationSetTilt(float value) {
+void animationSetTilt(float value)
+{
   tilt = constrain(value, -1.0f, 1.0f);
 }
-void animationSetConnected(bool state, const uint8_t *mac) {
+void animationSetConnected(bool state, const uint8_t *mac)
+{
   linked = state;
   if (mac)
     memcpy(peerMac, mac, 6);
 }
-void animationNextTheme() {
+void animationNextTheme()
+{
   setTheme(theme + 1);
   prefs.putUChar("theme", theme);
   Serial.printf("Theme: %s\n", THEMES[theme].name);
 }
-void animationGesture(int gesture) {
+void animationGesture(int gesture)
+{
   if (gesture == 1 || gesture == 2)
     onGesture(gesture);
 }
-
 
 // RGB565 colors
 constexpr uint16_t TASK_BG = 0x18C7;
@@ -481,7 +553,8 @@ constexpr uint16_t TASK_WHITE = 0xFFFF;
 constexpr uint16_t TASK_GREEN = 0x4E75;
 constexpr uint16_t TASK_MUTED = 0xA534;
 
-void drawTaskScreen() {
+void drawTaskScreen()
+{
   gfx->fillScreen(TASK_BG);
 
   // Header
@@ -497,9 +570,11 @@ void drawTaskScreen() {
   uint8_t total = taskCount();
   uint8_t start = taskPage() * 5;
 
-  for (uint8_t row = 0; row < 5; ++row) {
+  for (uint8_t row = 0; row < 5; ++row)
+  {
     uint8_t index = start + row;
-    if (index >= total) break;
+    if (index >= total)
+      break;
 
     int y = 50 + row * 22;
     bool done = taskIsDone(index);
@@ -507,7 +582,8 @@ void drawTaskScreen() {
     gfx->drawRect(12, y, 12, 12,
                   done ? TASK_GREEN : TASK_PINK);
 
-    if (done) {
+    if (done)
+    {
       gfx->setTextColor(TASK_GREEN);
       gfx->setCursor(14, y + 2);
       gfx->print("X");
@@ -528,16 +604,19 @@ void drawTaskScreen() {
 }
 // Main.ino entry point. Tasks are static: redraw only when their content,
 // page, or visibility changes. Keep the cat's existing animation cadence.
-void animationUpdate() {
+void animationUpdate()
+{
   static bool previousTaskView = false;
   static uint32_t lastCatDrawAt = 0;
   static uint32_t drawnTaskRevision = UINT32_MAX;
   const uint32_t now = millis();
   const bool taskView = taskViewVisible();
 
-  if (taskView) {
+  if (taskView)
+  {
     const uint32_t revision = taskDisplayRevision();
-    if (!previousTaskView || revision != drawnTaskRevision) {
+    if (!previousTaskView || revision != drawnTaskRevision)
+    {
       drawTaskScreen();
       drawnTaskRevision = revision;
       Serial.printf("[DISPLAY] Task screen redrawn (revision %lu)\n",
@@ -548,7 +627,8 @@ void animationUpdate() {
   }
 
   // Redraw the cat immediately after leaving tasks, then every ~33 ms.
-  if (!previousTaskView && (uint32_t)(now - lastCatDrawAt) < 33) return;
+  if (!previousTaskView && (uint32_t)(now - lastCatDrawAt) < 33)
+    return;
   previousTaskView = false;
   lastCatDrawAt = now;
   update();

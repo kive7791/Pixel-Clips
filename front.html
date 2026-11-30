@@ -1,105 +1,699 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Clip To-Do ♡</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=VT323&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#fff4f8;--dot:#ffe3ee;--card:#fff;--ink:#5a3d4b;--mute:#a58595;--line:#ffc9dc;--shadow:#ffe1ec;--acc:#ff8db8;--accd:#e0629a;--ok:#5fd6b2;--okd:#3fb592;--warn:#ffd36b;--scr:#3a3f78;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#241d3d;--dot:#2e2650;--card:#30284f;--ink:#fbeaf6;--mute:#b7a6d6;--line:#5b4a94;--shadow:#1c1630;--acc:#ff9cc4;--scr:#161a36}}
-:root[data-theme="dark"]{--bg:#241d3d;--dot:#2e2650;--card:#30284f;--ink:#fbeaf6;--mute:#b7a6d6;--line:#5b4a94;--shadow:#1c1630;--acc:#ff9cc4;--scr:#161a36}
-*{box-sizing:border-box}html,body{margin:0}
-body{background-color:var(--bg);background-image:radial-gradient(var(--dot) 2.5px,transparent 3px);background-size:24px 24px;color:var(--ink);font-family:Fredoka,Nunito,ui-rounded,system-ui,-apple-system,Segoe UI,sans-serif;font-weight:500;padding:14px 14px 48px;min-height:100vh}
-main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:18px;position:relative}
-header{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
-h1{margin:0;font-size:32px;font-weight:600;color:var(--accd);text-shadow:2px 2px 0 var(--shadow);letter-spacing:.5px}
-h1 span{display:inline-block;font-size:20px;color:var(--warn);animation:twinkle 2.4s ease-in-out infinite}h1 span:last-child{animation-delay:-1.2s}
-.hero{display:flex;align-items:flex-end;justify-content:center;gap:6px;margin-top:6px}
-.cat{width:88px;flex:none;animation:bob 3.2s ease-in-out infinite}
-.eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}
-.bubble{position:relative;background:var(--card);border:3px solid var(--line);border-radius:20px;padding:9px 15px;font-weight:600;max-width:230px;margin-bottom:26px;font-size:15px;box-shadow:3px 3px 0 var(--shadow)}
-.bubble::before{content:'';position:absolute;left:-12px;bottom:14px;border:8px solid transparent;border-right:9px solid var(--line);border-left:0}
-.ctl{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
-.card{background:var(--card);border:3px solid var(--line);border-radius:26px;padding:16px;box-shadow:5px 5px 0 var(--shadow)}
-button{font:inherit;cursor:pointer;color:inherit}
-.btn{border:0;border-radius:99px;padding:9px 18px;font-weight:600;background:var(--acc);color:#fff;text-shadow:0 1px 0 #0003;box-shadow:0 4px 0 var(--accd);transition:transform .08s,box-shadow .08s}
-.btn:hover:not(:disabled){transform:translateY(-1px)}.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--accd)}
-.btn.ghost{background:var(--card);color:var(--accd);text-shadow:none;border:2.5px solid var(--line);box-shadow:0 4px 0 var(--line);padding:7px 16px}
-.btn:disabled{opacity:.45;cursor:default}
-.pill{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--mute);background:var(--card);border:2.5px solid var(--line);border-radius:99px;padding:6px 13px}
-.dot{width:11px;height:11px;border-radius:50%;background:var(--mute)}
-.pill.on{color:var(--okd)}.pill.on .dot{background:var(--ok);animation:pulse 1.6s infinite}.pill.busy .dot{background:var(--warn)}
-.row{display:flex;gap:8px}
-input[type=text]{flex:1;min-width:0;font:inherit;font-weight:500;padding:11px 15px;border-radius:99px;border:2.5px solid var(--line);background:var(--bg);color:var(--ink)}
-input[type=text]::placeholder{color:var(--mute)}input[type=text]:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px var(--shadow)}
-ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
-li{display:flex;align-items:center;gap:11px;padding:8px 8px;border-radius:16px;transition:background .15s,transform .15s}
-li:hover{background:var(--shadow);transform:rotate(-.6deg)}
-li .tx{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:500;font-size:17px}
-li.done .tx{text-decoration:line-through;text-decoration-color:var(--acc);color:var(--mute)}
-li.empty{justify-content:center;color:var(--mute);padding:20px;text-align:center}li.empty:hover{background:none;transform:none}
-li.new{animation:drop .4s cubic-bezier(.3,1.6,.5,1)}
-.chk{width:32px;height:32px;border-radius:50%;border:3px dashed var(--acc);background:var(--card);display:grid;place-items:center;font-size:16px;color:#fff;flex:none;transition:transform .12s}
-.chk:hover{transform:scale(1.12) rotate(8deg)}
-li.done .chk{background:var(--ok);border:3px solid var(--okd)}li.boing .chk{animation:boing .5s}
-.mv{display:flex;gap:2px;opacity:.55}li:hover .mv{opacity:1}
-.mv button{border:0;background:transparent;color:var(--mute);width:28px;height:28px;border-radius:50%;font-size:15px}
-.mv button:hover:not(:disabled){background:var(--line);color:var(--ink)}.mv button:disabled{opacity:.25;cursor:default}
-.bar{height:16px;border-radius:99px;background:var(--shadow);border:2.5px solid var(--line);overflow:hidden;margin-top:14px}
-.bar i{display:block;height:100%;width:0;border-radius:99px;background:repeating-linear-gradient(-45deg,var(--ok) 0 10px,#8fe8cd 10px 20px);background-size:28px 28px;animation:slide 1s linear infinite;transition:width .4s cubic-bezier(.3,1.4,.5,1)}
-.meta{display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:14px;color:var(--mute);font-weight:600}
-.meta button{border:0;background:none;color:var(--accd);font-weight:600;padding:0}
-h2{margin:0 0 4px;font-size:18px;font-weight:600;color:var(--accd)}
-.hint{font-size:13px;color:var(--mute);margin:0 0 12px}
-.scr{background:var(--scr);color:#f4efe0;border-radius:18px;border:9px solid #ff9fc4;box-shadow:0 5px 0 var(--accd),inset 0 0 14px #0006;font-family:VT323,ui-monospace,Menlo,monospace;font-size:20px;line-height:1.1;padding:8px 10px;width:min(100%,400px);aspect-ratio:320/170;overflow:hidden;margin:0 auto 6px}
-.scr .t{display:flex;justify-content:space-between;border-bottom:2px dashed #ffffff40;padding-bottom:3px;margin-bottom:4px;color:#ffb8d0}
-.scr .r{display:flex;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 0}.scr .r.d{opacity:.5;text-decoration:line-through}
-.scr.demo .r{cursor:pointer}.scr.demo .r:hover{background:#ffffff1c}.scr .m{opacity:.6}
-#msg{display:none;font-size:14px;font-weight:600;padding:11px 14px;border-radius:18px;background:#fff0c9;border:2.5px solid #ffd36b;color:#6b4a12}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #msg{background:#4a3a2a;color:#ffe9b8}}
-details{font-size:13px;color:var(--mute)}summary{cursor:pointer;font-weight:600;color:var(--ink)}
-pre{background:var(--bg);border-radius:14px;padding:11px;overflow-x:auto;font-size:12px;line-height:1.5;color:var(--ink);margin:8px 0 0;max-height:220px}
-.spark{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
-.spark span{position:absolute;font-size:20px;color:var(--acc);opacity:.5;animation:twinkle 3s ease-in-out infinite}
-.pf{position:fixed;z-index:9;pointer-events:none;font-size:20px;animation:pf .95s ease-out forwards}
-@keyframes twinkle{50%{transform:scale(1.4) rotate(20deg);opacity:1}}
-@keyframes bob{50%{transform:translateY(-4px)}}
-@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
-@keyframes pulse{50%{box-shadow:0 0 0 5px #5fd6b240}}
-@keyframes drop{from{transform:translateY(-10px) scale(.92);opacity:0}}
-@keyframes boing{30%{transform:scale(1.5) rotate(-12deg)}60%{transform:scale(.85)}100%{transform:scale(1)}}
-@keyframes slide{to{background-position:28px 0}}
-@keyframes pf{from{transform:translate(-50%,-50%) scale(.4);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.3) rotate(40deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body><div class="spark" aria-hidden="true"><span style="left:6%;top:9%">✦</span><span style="left:90%;top:13%;animation-delay:-1s">♡</span><span style="left:10%;top:58%;animation-delay:-2s">★</span><span style="left:93%;top:66%;animation-delay:-.5s">✦</span><span style="left:48%;top:3%;animation-delay:-1.5s">♡</span><span style="left:4%;top:88%;animation-delay:-2.4s">♡</span><span style="left:88%;top:92%;animation-delay:-.8s">★</span></div>
-<main>
-<header>
- <div class="hero">
-  <svg class="cat" viewBox="0 0 72 64" aria-hidden="true"><path d="M12 26 L14 4 L30 16 Z" fill="#ffb26b"/><path d="M60 26 L58 4 L42 16 Z" fill="#ffb26b"/><path d="M16 22 L17 10 L25 16 Z" fill="#ff9fb8"/><path d="M56 22 L55 10 L47 16 Z" fill="#ff9fb8"/><ellipse cx="36" cy="36" rx="28" ry="23" fill="#ffd9ac"/><path d="M36 14 q-3.5 6 0 10 q3.5 -4 0 -10" fill="#ffb26b"/><g class="eyes"><ellipse cx="25" cy="35" rx="3.6" ry="4.6" fill="#4a3340"/><ellipse cx="47" cy="35" rx="3.6" ry="4.6" fill="#4a3340"/><circle cx="26.4" cy="33.4" r="1.4" fill="#fff"/><circle cx="48.4" cy="33.4" r="1.4" fill="#fff"/></g><ellipse cx="16.5" cy="43" rx="5" ry="3" fill="#ff9fb8" opacity=".75"/><ellipse cx="55.5" cy="43" rx="5" ry="3" fill="#ff9fb8" opacity=".75"/><path d="M33 41 h6 l-3 3.5 z" fill="#ff7fa0"/><path d="M36 44.5 q-3 4 -6 1 M36 44.5 q3 4 6 1" stroke="#4a3340" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M5 38 h9 M5 43 l9 -2 M67 38 h-9 M67 43 l-9 -2" stroke="#4a3340" stroke-width="1.2" opacity=".45" stroke-linecap="round"/><ellipse cx="22" cy="60.5" rx="8" ry="3.8" fill="#ffd9ac"/><ellipse cx="50" cy="60.5" rx="8" ry="3.8" fill="#ffd9ac"/></svg>
-  <div class="bubble" id="say">meow! add your first task~</div>
- </div>
- <h1><span>✦</span> Clip To-Do <span>✦</span></h1>
- <div class="ctl"><span class="pill" id="pill"><span class="dot"></span><span id="st">Clip is napping 💤</span></span>
- <button class="btn" id="conn">Connect clip 🎀</button><button class="btn ghost" id="demo">Try demo ✨</button></div>
-</header>
-<div id="msg"></div>
+<html lang="en">
 
-<section class="card">
- <div class="row"><input type="text" id="in" maxlength="30" placeholder="What’s on your mind? ✎" autocomplete="off"><button class="btn" id="add">Add ♡</button></div>
- <ul id="list"></ul>
- <div class="bar"><i id="prog"></i></div>
- <div class="meta"><span id="cnt"></span><span id="lim"></span><button id="clr">Clear completed ✧</button></div>
-</section>
+<head>
+  <meta charset="utf-8">
+  <title>Clip To-Do ♡</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=VT323&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg: #fff4f8;
+      --dot: #ffe3ee;
+      --card: #fff;
+      --ink: #5a3d4b;
+      --mute: #a58595;
+      --line: #ffc9dc;
+      --shadow: #ffe1ec;
+      --acc: #ff8db8;
+      --accd: #e0629a;
+      --ok: #5fd6b2;
+      --okd: #3fb592;
+      --warn: #ffd36b;
+      --scr: #3a3f78;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
 
-<section class="card">
- <h2>Your clip’s tiny screen 🐾</h2>
- <p class="hint" id="shint">A live preview of the clip’s screen. Tasks are limited to 30 plain characters (letters, numbers, basic symbols), and the clip shows 5 at a time.</p>
- <div class="scr" id="scr"></div>
-</section>
+    @media (prefers-color-scheme:dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #241d3d;
+        --dot: #2e2650;
+        --card: #30284f;
+        --ink: #fbeaf6;
+        --mute: #b7a6d6;
+        --line: #5b4a94;
+        --shadow: #1c1630;
+        --acc: #ff9cc4;
+        --scr: #161a36
+      }
+    }
 
-<section class="card">
- <details><summary>Activity log</summary><pre id="log">Nothing yet.</pre></details>
- <details style="margin-top:10px"><summary>Bluetooth protocol (for the firmware)</summary>
-<pre>Nordic UART-style service, text lines ending in \n:
+    :root[data-theme="dark"] {
+      --bg: #241d3d;
+      --dot: #2e2650;
+      --card: #30284f;
+      --ink: #fbeaf6;
+      --mute: #b7a6d6;
+      --line: #5b4a94;
+      --shadow: #1c1630;
+      --acc: #ff9cc4;
+      --scr: #161a36
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      margin: 0
+    }
+
+    body {
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 2.5px, transparent 3px);
+      background-size: 24px 24px;
+      color: var(--ink);
+      font-family: Fredoka, Nunito, ui-rounded, system-ui, -apple-system, Segoe UI, sans-serif;
+      font-weight: 500;
+      padding: 14px 14px 48px;
+      min-height: 100vh
+    }
+
+    main {
+      max-width: 560px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      position: relative
+    }
+
+    header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 32px;
+      font-weight: 600;
+      color: var(--accd);
+      text-shadow: 2px 2px 0 var(--shadow);
+      letter-spacing: .5px
+    }
+
+    h1 span {
+      display: inline-block;
+      font-size: 20px;
+      color: var(--warn);
+      animation: twinkle 2.4s ease-in-out infinite
+    }
+
+    h1 span:last-child {
+      animation-delay: -1.2s
+    }
+
+    .hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 6px
+    }
+
+    .cat {
+      width: 88px;
+      flex: none;
+      animation: bob 3.2s ease-in-out infinite
+    }
+
+    .eyes {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: blink 4.5s infinite
+    }
+
+    .bubble {
+      position: relative;
+      background: var(--card);
+      border: 3px solid var(--line);
+      border-radius: 20px;
+      padding: 9px 15px;
+      font-weight: 600;
+      max-width: 230px;
+      margin-bottom: 26px;
+      font-size: 15px;
+      box-shadow: 3px 3px 0 var(--shadow)
+    }
+
+    .bubble::before {
+      content: '';
+      position: absolute;
+      left: -12px;
+      bottom: 14px;
+      border: 8px solid transparent;
+      border-right: 9px solid var(--line);
+      border-left: 0
+    }
+
+    .ctl {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap
+    }
+
+    .card {
+      background: var(--card);
+      border: 3px solid var(--line);
+      border-radius: 26px;
+      padding: 16px;
+      box-shadow: 5px 5px 0 var(--shadow)
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      color: inherit
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 99px;
+      padding: 9px 18px;
+      font-weight: 600;
+      background: var(--acc);
+      color: #fff;
+      text-shadow: 0 1px 0 #0003;
+      box-shadow: 0 4px 0 var(--accd);
+      transition: transform .08s, box-shadow .08s
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px)
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--accd)
+    }
+
+    .btn.ghost {
+      background: var(--card);
+      color: var(--accd);
+      text-shadow: none;
+      border: 2.5px solid var(--line);
+      box-shadow: 0 4px 0 var(--line);
+      padding: 7px 16px
+    }
+
+    .btn:disabled {
+      opacity: .45;
+      cursor: default
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--mute);
+      background: var(--card);
+      border: 2.5px solid var(--line);
+      border-radius: 99px;
+      padding: 6px 13px
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--mute)
+    }
+
+    .pill.on {
+      color: var(--okd)
+    }
+
+    .pill.on .dot {
+      background: var(--ok);
+      animation: pulse 1.6s infinite
+    }
+
+    .pill.busy .dot {
+      background: var(--warn)
+    }
+
+    .row {
+      display: flex;
+      gap: 8px
+    }
+
+    input[type=text] {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      font-weight: 500;
+      padding: 11px 15px;
+      border-radius: 99px;
+      border: 2.5px solid var(--line);
+      background: var(--bg);
+      color: var(--ink)
+    }
+
+    input[type=text]::placeholder {
+      color: var(--mute)
+    }
+
+    input[type=text]:focus {
+      outline: none;
+      border-color: var(--acc);
+      box-shadow: 0 0 0 4px var(--shadow)
+    }
+
+    ul {
+      list-style: none;
+      margin: 12px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 8px 8px;
+      border-radius: 16px;
+      transition: background .15s, transform .15s
+    }
+
+    li:hover {
+      background: var(--shadow);
+      transform: rotate(-.6deg)
+    }
+
+    li .tx {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-weight: 500;
+      font-size: 17px
+    }
+
+    li.done .tx {
+      text-decoration: line-through;
+      text-decoration-color: var(--acc);
+      color: var(--mute)
+    }
+
+    li.empty {
+      justify-content: center;
+      color: var(--mute);
+      padding: 20px;
+      text-align: center
+    }
+
+    li.empty:hover {
+      background: none;
+      transform: none
+    }
+
+    li.new {
+      animation: drop .4s cubic-bezier(.3, 1.6, .5, 1)
+    }
+
+    .chk {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 3px dashed var(--acc);
+      background: var(--card);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      color: #fff;
+      flex: none;
+      transition: transform .12s
+    }
+
+    .chk:hover {
+      transform: scale(1.12) rotate(8deg)
+    }
+
+    li.done .chk {
+      background: var(--ok);
+      border: 3px solid var(--okd)
+    }
+
+    li.boing .chk {
+      animation: boing .5s
+    }
+
+    .mv {
+      display: flex;
+      gap: 2px;
+      opacity: .55
+    }
+
+    li:hover .mv {
+      opacity: 1
+    }
+
+    .mv button {
+      border: 0;
+      background: transparent;
+      color: var(--mute);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-size: 15px
+    }
+
+    .mv button:hover:not(:disabled) {
+      background: var(--line);
+      color: var(--ink)
+    }
+
+    .mv button:disabled {
+      opacity: .25;
+      cursor: default
+    }
+
+    .bar {
+      height: 16px;
+      border-radius: 99px;
+      background: var(--shadow);
+      border: 2.5px solid var(--line);
+      overflow: hidden;
+      margin-top: 14px
+    }
+
+    .bar i {
+      display: block;
+      height: 100%;
+      width: 0;
+      border-radius: 99px;
+      background: repeating-linear-gradient(-45deg, var(--ok) 0 10px, #8fe8cd 10px 20px);
+      background-size: 28px 28px;
+      animation: slide 1s linear infinite;
+      transition: width .4s cubic-bezier(.3, 1.4, .5, 1)
+    }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 9px;
+      font-size: 14px;
+      color: var(--mute);
+      font-weight: 600
+    }
+
+    .meta button {
+      border: 0;
+      background: none;
+      color: var(--accd);
+      font-weight: 600;
+      padding: 0
+    }
+
+    h2 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--accd)
+    }
+
+    .hint {
+      font-size: 13px;
+      color: var(--mute);
+      margin: 0 0 12px
+    }
+
+    .scr {
+      background: var(--scr);
+      color: #f4efe0;
+      border-radius: 18px;
+      border: 9px solid #ff9fc4;
+      box-shadow: 0 5px 0 var(--accd), inset 0 0 14px #0006;
+      font-family: VT323, ui-monospace, Menlo, monospace;
+      font-size: 20px;
+      line-height: 1.1;
+      padding: 8px 10px;
+      width: min(100%, 400px);
+      aspect-ratio: 320/170;
+      overflow: hidden;
+      margin: 0 auto 6px
+    }
+
+    .scr .t {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 2px dashed #ffffff40;
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+      color: #ffb8d0
+    }
+
+    .scr .r {
+      display: flex;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 1px 0
+    }
+
+    .scr .r.d {
+      opacity: .5;
+      text-decoration: line-through
+    }
+
+    .scr.demo .r {
+      cursor: pointer
+    }
+
+    .scr.demo .r:hover {
+      background: #ffffff1c
+    }
+
+    .scr .m {
+      opacity: .6
+    }
+
+    #msg {
+      display: none;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 11px 14px;
+      border-radius: 18px;
+      background: #fff0c9;
+      border: 2.5px solid #ffd36b;
+      color: #6b4a12
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root:not([data-theme="light"]) #msg {
+        background: #4a3a2a;
+        color: #ffe9b8
+      }
+    }
+
+    details {
+      font-size: 13px;
+      color: var(--mute)
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--ink)
+    }
+
+    pre {
+      background: var(--bg);
+      border-radius: 14px;
+      padding: 11px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--ink);
+      margin: 8px 0 0;
+      max-height: 220px
+    }
+
+    .spark {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden
+    }
+
+    .spark span {
+      position: absolute;
+      font-size: 20px;
+      color: var(--acc);
+      opacity: .5;
+      animation: twinkle 3s ease-in-out infinite
+    }
+
+    .pf {
+      position: fixed;
+      z-index: 9;
+      pointer-events: none;
+      font-size: 20px;
+      animation: pf .95s ease-out forwards
+    }
+
+    @keyframes twinkle {
+      50% {
+        transform: scale(1.4) rotate(20deg);
+        opacity: 1
+      }
+    }
+
+    @keyframes bob {
+      50% {
+        transform: translateY(-4px)
+      }
+    }
+
+    @keyframes blink {
+
+      0%,
+      93%,
+      100% {
+        transform: scaleY(1)
+      }
+
+      96% {
+        transform: scaleY(.1)
+      }
+    }
+
+    @keyframes pulse {
+      50% {
+        box-shadow: 0 0 0 5px #5fd6b240
+      }
+    }
+
+    @keyframes drop {
+      from {
+        transform: translateY(-10px) scale(.92);
+        opacity: 0
+      }
+    }
+
+    @keyframes boing {
+      30% {
+        transform: scale(1.5) rotate(-12deg)
+      }
+
+      60% {
+        transform: scale(.85)
+      }
+
+      100% {
+        transform: scale(1)
+      }
+    }
+
+    @keyframes slide {
+      to {
+        background-position: 28px 0
+      }
+    }
+
+    @keyframes pf {
+      from {
+        transform: translate(-50%, -50%) scale(.4);
+        opacity: 1
+      }
+
+      to {
+        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.3) rotate(40deg);
+        opacity: 0
+      }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      * {
+        animation: none !important;
+        transition: none !important
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="spark" aria-hidden="true"><span style="left:6%;top:9%">✦</span><span
+      style="left:90%;top:13%;animation-delay:-1s">♡</span><span
+      style="left:10%;top:58%;animation-delay:-2s">★</span><span
+      style="left:93%;top:66%;animation-delay:-.5s">✦</span><span
+      style="left:48%;top:3%;animation-delay:-1.5s">♡</span><span
+      style="left:4%;top:88%;animation-delay:-2.4s">♡</span><span style="left:88%;top:92%;animation-delay:-.8s">★</span>
+  </div>
+  <main>
+    <header>
+      <div class="hero">
+        <svg class="cat" viewBox="0 0 72 64" aria-hidden="true">
+          <path d="M12 26 L14 4 L30 16 Z" fill="#ffb26b" />
+          <path d="M60 26 L58 4 L42 16 Z" fill="#ffb26b" />
+          <path d="M16 22 L17 10 L25 16 Z" fill="#ff9fb8" />
+          <path d="M56 22 L55 10 L47 16 Z" fill="#ff9fb8" />
+          <ellipse cx="36" cy="36" rx="28" ry="23" fill="#ffd9ac" />
+          <path d="M36 14 q-3.5 6 0 10 q3.5 -4 0 -10" fill="#ffb26b" />
+          <g class="eyes">
+            <ellipse cx="25" cy="35" rx="3.6" ry="4.6" fill="#4a3340" />
+            <ellipse cx="47" cy="35" rx="3.6" ry="4.6" fill="#4a3340" />
+            <circle cx="26.4" cy="33.4" r="1.4" fill="#fff" />
+            <circle cx="48.4" cy="33.4" r="1.4" fill="#fff" />
+          </g>
+          <ellipse cx="16.5" cy="43" rx="5" ry="3" fill="#ff9fb8" opacity=".75" />
+          <ellipse cx="55.5" cy="43" rx="5" ry="3" fill="#ff9fb8" opacity=".75" />
+          <path d="M33 41 h6 l-3 3.5 z" fill="#ff7fa0" />
+          <path d="M36 44.5 q-3 4 -6 1 M36 44.5 q3 4 6 1" stroke="#4a3340" stroke-width="1.6" fill="none"
+            stroke-linecap="round" />
+          <path d="M5 38 h9 M5 43 l9 -2 M67 38 h-9 M67 43 l-9 -2" stroke="#4a3340" stroke-width="1.2" opacity=".45"
+            stroke-linecap="round" />
+          <ellipse cx="22" cy="60.5" rx="8" ry="3.8" fill="#ffd9ac" />
+          <ellipse cx="50" cy="60.5" rx="8" ry="3.8" fill="#ffd9ac" />
+        </svg>
+        <div class="bubble" id="say">meow! add your first task~</div>
+      </div>
+      <h1><span>✦</span> Clip To-Do <span>✦</span></h1>
+      <div class="ctl"><span class="pill" id="pill"><span class="dot"></span><span id="st">Clip is napping
+            💤</span></span>
+        <button class="btn" id="conn">Connect clip 🎀</button><button class="btn ghost" id="demo">Try demo ✨</button>
+      </div>
+    </header>
+    <div id="msg"></div>
+
+    <section class="card">
+      <div class="row"><input type="text" id="in" maxlength="30" placeholder="What’s on your mind? ✎"
+          autocomplete="off"><button class="btn" id="add">Add ♡</button></div>
+      <ul id="list"></ul>
+      <div class="bar"><i id="prog"></i></div>
+      <div class="meta"><span id="cnt"></span><span id="lim"></span><button id="clr">Clear completed ✧</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Your clip’s tiny screen 🐾</h2>
+      <p class="hint" id="shint">A live preview of the clip’s screen. Tasks are limited to 30 plain characters (letters,
+        numbers, basic symbols), and the clip shows 5 at a time.</p>
+      <div class="scr" id="scr"></div>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>Activity log</summary>
+        <pre id="log">Nothing yet.</pre>
+      </details>
+      <details style="margin-top:10px">
+        <summary>Bluetooth protocol (for the firmware)</summary>
+        <pre>Nordic UART-style service, text lines ending in \n:
 Service  6e400001-b5a3-f393-e0a9-e50e24dcca9e
 RX (write)  6e400002-…  page → clip
 TX (notify) 6e400003-…  clip → page
@@ -114,80 +708,99 @@ Clip → page
   REQ                 button pressed, page re-sends the list
 
 Advertise the service UUID so the page can find it.
-Messages are sent in 20-byte pieces; join until \n.</pre></details>
-</section>
-</main>
-<script>
-const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RXU='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TXU='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-const MAX=12,$=s=>document.querySelector(s);
-let items=[],nextId=1,dev=null,rx=null,tx=null,connected=false,demo=false,q=Promise.resolve(),syncT=0,rxBuf='',logs=[],syncMsg='',fresh=0,boing=0;
-try{const d=JSON.parse(localStorage.getItem('clipTodo')||'null');if(d&&Array.isArray(d.items)){items=d.items;nextId=d.nextId||items.length+1}}catch(e){}
-const save=()=>{try{localStorage.setItem('clipTodo',JSON.stringify({items,nextId}))}catch(e){}};
-const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const devText=s=>s.replace(/[|\r\n]/g,' ').replace(/[^\x20-\x7E]/g,'').trim()||'(task)';
-function log(s){logs.push(new Date().toLocaleTimeString([], {hour12:false})+'  '+s);if(logs.length>60)logs.shift();$('#log').textContent=logs.join('\n')}
-function msg(s){const m=$('#msg');m.textContent=s||'';m.style.display=s?'block':'none'}
-function status(){
- const p=$('#pill');p.className='pill'+(connected?' on':'');
- $('#st').textContent=connected?((demo?'Demo clip':(dev&&dev.name)||'Clip')+' connected ♡'+(syncMsg?' · '+syncMsg:'')):(syncMsg||'Clip is napping 💤');
- $('#conn').textContent=connected&&!demo?'Disconnect':'Connect clip 🎀';$('#demo').textContent=demo?'Stop demo':'Try demo ✨';
- $('#scr').className='scr'+(demo?' demo':'')
-}
-function render(){
- $('#list').innerHTML=items.map((it,i)=>`<li class="${it.done?'done':''}${it.id===fresh?' new':''}${it.id===boing?' boing':''}" data-id="${it.id}"><button class="chk" data-a="t" aria-label="Toggle task">${it.done?'♥':''}</button><span class="tx">${esc(it.text)}</span><span class="mv"><button data-a="u" aria-label="Move up" ${i?'':'disabled'}>↑</button><button data-a="d" aria-label="Move down" ${i<items.length-1?'':'disabled'}>↓</button><button data-a="x" aria-label="Delete task">✕</button></span></li>`).join('')||'<li class="empty">No tasks yet 🐾</li>';
- fresh=boing=0;
- const dn=items.filter(i=>i.done).length;
- $('#prog').style.width=(items.length?dn/items.length*100:0)+'%';
- $('#cnt').textContent=dn+' of '+items.length+' done';$('#lim').textContent=items.length+'/'+MAX;
- $('#add').disabled=items.length>=MAX;
- const left=items.length-dn;$('#say').textContent=!items.length?'meow! add your first task~':left===0?'all done! so proud of you ♡':left===1?'just one more to go!':dn?left+' more to go, you got this!':'let’s get stuff done~';
- const v=items.slice(0,5);
- $('#scr').innerHTML='<div class="t"><span>&lt;3 TO-DO</span><span>'+dn+'/'+items.length+'</span></div>'+
-  (v.map(it=>`<div class="r ${it.done?'d':''}" data-id="${it.id}"><span>${it.done?'[x]':'[ ]'}</span><span>${esc(devText(it.text))}</span></div>`).join('')||'<div class="r m">No tasks yet</div>')+
-  (items.length>5?`<div class="r m">+${items.length-5} more</div>`:'');
-}
-function changed(){save();render();scheduleSync()}
-function addTask(){const el=$('#in'),t=el.value.trim();if(!t||items.length>=MAX)return;fresh=nextId;items.push({id:nextId++,text:t,done:false});el.value='';changed();el.focus()}
-$('#add').onclick=addTask;$('#in').onkeydown=e=>{if(e.key==='Enter')addTask()};
-$('#clr').onclick=()=>{items=items.filter(i=>!i.done);changed()};
-$('#list').onclick=e=>{const b=e.target.closest('button'),li=e.target.closest('li');if(!b||!li||!li.dataset.id)return;
- const id=+li.dataset.id,i=items.findIndex(x=>x.id===id),a=b.dataset.a;
- if(a==='t'){const it=items[i];it.done=!it.done;if(it.done){boing=id;pop(b,items.every(x=>x.done)?18:6)}}else if(a==='x')items.splice(i,1);
- else{const j=a==='u'?i-1:i+1;if(j<0||j>=items.length)return;[items[i],items[j]]=[items[j],items[i]]}
- changed()};
-// ---- sending to the clip (queued, 20-byte pieces) ----
-function send(line){log('→ '+line);if(demo||!rx)return q;
- const bytes=new TextEncoder().encode(line+'\n');
- q=q.then(async()=>{for(let i=0;i<bytes.length;i+=20)await rx.writeValue(bytes.slice(i,i+20))}).catch(e=>{log('write failed: '+e.message)});return q}
-function scheduleSync(){if(!connected)return;syncMsg='syncing…';status();clearTimeout(syncT);syncT=setTimeout(sync,500)}
-async function sync(){if(!connected)return;
- send('CLR');items.forEach(it=>send('ADD|'+it.id+'|'+(it.done?1:0)+'|'+devText(it.text)));await send('END');
- syncMsg='synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});status()}
-// ---- receiving from the clip ----
-function onLine(l){l=l.trim();if(!l)return;log('← '+l);const p=l.split('|');
- if(p[0]==='CHK'){const it=items.find(x=>x.id===+p[1]);if(it){it.done=p[2]==='1';if(it.done){boing=it.id;pop($('#scr'),8)}save();render()}}
- else if(p[0]==='REQ')sync()}
-function onNotify(e){rxBuf+=new TextDecoder().decode(e.target.value);let k;while((k=rxBuf.indexOf('\n'))>=0){onLine(rxBuf.slice(0,k));rxBuf=rxBuf.slice(k+1)}}
-// ---- connection ----
-async function connect(){
- if(!navigator.bluetooth){msg('Web Bluetooth isn’t available in this browser. Use Chrome or Edge on desktop or Android (on iPhone, try the Bluefy browser) — or press “Try demo”.');return}
- msg('');syncMsg='connecting…';status();$('#pill').className='pill busy';
- try{
-  if(!dev){dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}]});dev.addEventListener('gattserverdisconnected',onDisc)}
-  const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(SVC);
-  rx=await svc.getCharacteristic(RXU);tx=await svc.getCharacteristic(TXU);
-  await tx.startNotifications();tx.addEventListener('characteristicvaluechanged',onNotify);
-  connected=true;log('connected to '+(dev.name||'clip'));sync()
- }catch(e){connected=false;syncMsg='';status();
-  if(e.name==='NotFoundError')log('no device chosen');
-  else{log('error: '+e.message);msg(e.name==='SecurityError'||e.name==='NotAllowedError'?'Bluetooth is blocked on this page. Open it directly over https (or localhost) in its own tab, not inside a preview frame.':'Couldn’t connect: '+e.message)}}
- status()}
-function onDisc(){connected=false;rx=tx=null;syncMsg='';log('disconnected');status()}
-$('#conn').onclick=()=>{if(demo)return;if(connected){dev.gatt.disconnect();dev=null}else connect()};
-$('#demo').onclick=()=>{demo=!demo;connected=demo;syncMsg='';msg('');log(demo?'demo clip connected':'demo stopped');status();if(demo)sync();render()};
-$('#scr').onclick=e=>{const r=e.target.closest('.r');if(!demo||!r||!r.dataset.id)return;const it=items.find(x=>x.id===+r.dataset.id);onLine('CHK|'+it.id+'|'+(it.done?0:1))};
-function pop(el,n){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,E=['♡','✦','🐾','★','♥'];
- for(let i=0;i<n;i++){const e=document.createElement('span');e.className='pf';e.textContent=E[i%E.length];const an=Math.random()*6.283,d=35+Math.random()*60;
-  e.style.cssText='left:'+cx+'px;top:'+cy+'px;--dx:'+Math.cos(an)*d+'px;--dy:'+(Math.sin(an)*d-40)+'px;color:hsl('+Math.floor(Math.random()*360)+',85%,70%)';document.body.appendChild(e);setTimeout(()=>e.remove(),1000)}}
-render();status();
-</script></body></html>
+Messages are sent in 20-byte pieces; join until \n.</pre>
+      </details>
+    </section>
+  </main>
+  <script>
+    const SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e', RXU = '6e400002-b5a3-f393-e0a9-e50e24dcca9e', TXU = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+    const MAX = 12, $ = s => document.querySelector(s);
+    let items = [], nextId = 1, dev = null, rx = null, tx = null, connected = false, demo = false, q = Promise.resolve(), syncT = 0, rxBuf = '', logs = [], syncMsg = '', fresh = 0, boing = 0;
+    try { const d = JSON.parse(localStorage.getItem('clipTodo') || 'null'); if (d && Array.isArray(d.items)) { items = d.items; nextId = d.nextId || items.length + 1 } } catch (e) { }
+    const save = () => { try { localStorage.setItem('clipTodo', JSON.stringify({ items, nextId })) } catch (e) { } };
+    const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const devText = s => s.replace(/[|\r\n]/g, ' ').replace(/[^\x20-\x7E]/g, '').trim() || '(task)';
+    function log(s) { logs.push(new Date().toLocaleTimeString([], { hour12: false }) + '  ' + s); if (logs.length > 60) logs.shift(); $('#log').textContent = logs.join('\n') }
+    function msg(s) { const m = $('#msg'); m.textContent = s || ''; m.style.display = s ? 'block' : 'none' }
+    function status() {
+      const p = $('#pill'); p.className = 'pill' + (connected ? ' on' : '');
+      $('#st').textContent = connected ? ((demo ? 'Demo clip' : (dev && dev.name) || 'Clip') + ' connected ♡' + (syncMsg ? ' · ' + syncMsg : '')) : (syncMsg || 'Clip is napping 💤');
+      $('#conn').textContent = connected && !demo ? 'Disconnect' : 'Connect clip 🎀'; $('#demo').textContent = demo ? 'Stop demo' : 'Try demo ✨';
+      $('#scr').className = 'scr' + (demo ? ' demo' : '')
+    }
+    function render() {
+      $('#list').innerHTML = items.map((it, i) => `<li class="${it.done ? 'done' : ''}${it.id === fresh ? ' new' : ''}${it.id === boing ? ' boing' : ''}" data-id="${it.id}"><button class="chk" data-a="t" aria-label="Toggle task">${it.done ? '♥' : ''}</button><span class="tx">${esc(it.text)}</span><span class="mv"><button data-a="u" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button data-a="d" aria-label="Move down" ${i < items.length - 1 ? '' : 'disabled'}>↓</button><button data-a="x" aria-label="Delete task">✕</button></span></li>`).join('') || '<li class="empty">No tasks yet 🐾</li>';
+      fresh = boing = 0;
+      const dn = items.filter(i => i.done).length;
+      $('#prog').style.width = (items.length ? dn / items.length * 100 : 0) + '%';
+      $('#cnt').textContent = dn + ' of ' + items.length + ' done'; $('#lim').textContent = items.length + '/' + MAX;
+      $('#add').disabled = items.length >= MAX;
+      const left = items.length - dn; $('#say').textContent = !items.length ? 'meow! add your first task~' : left === 0 ? 'all done! so proud of you ♡' : left === 1 ? 'just one more to go!' : dn ? left + ' more to go, you got this!' : 'let’s get stuff done~';
+      const v = items.slice(0, 5);
+      $('#scr').innerHTML = '<div class="t"><span>&lt;3 TO-DO</span><span>' + dn + '/' + items.length + '</span></div>' +
+        (v.map(it => `<div class="r ${it.done ? 'd' : ''}" data-id="${it.id}"><span>${it.done ? '[x]' : '[ ]'}</span><span>${esc(devText(it.text))}</span></div>`).join('') || '<div class="r m">No tasks yet</div>') +
+        (items.length > 5 ? `<div class="r m">+${items.length - 5} more</div>` : '');
+    }
+    function changed() { save(); render(); scheduleSync() }
+    function addTask() { const el = $('#in'), t = el.value.trim(); if (!t || items.length >= MAX) return; fresh = nextId; items.push({ id: nextId++, text: t, done: false }); el.value = ''; changed(); el.focus() }
+    $('#add').onclick = addTask; $('#in').onkeydown = e => { if (e.key === 'Enter') addTask() };
+    $('#clr').onclick = () => { items = items.filter(i => !i.done); changed() };
+    $('#list').onclick = e => {
+      const b = e.target.closest('button'), li = e.target.closest('li'); if (!b || !li || !li.dataset.id) return;
+      const id = +li.dataset.id, i = items.findIndex(x => x.id === id), a = b.dataset.a;
+      if (a === 't') { const it = items[i]; it.done = !it.done; if (it.done) { boing = id; pop(b, items.every(x => x.done) ? 18 : 6) } } else if (a === 'x') items.splice(i, 1);
+      else { const j = a === 'u' ? i - 1 : i + 1; if (j < 0 || j >= items.length) return;[items[i], items[j]] = [items[j], items[i]] }
+      changed()
+    };
+    // ---- sending to the clip (queued, 20-byte pieces) ----
+    function send(line) {
+      log('→ ' + line); if (demo || !rx) return q;
+      const bytes = new TextEncoder().encode(line + '\n');
+      q = q.then(async () => { for (let i = 0; i < bytes.length; i += 20)await rx.writeValue(bytes.slice(i, i + 20)) }).catch(e => { log('write failed: ' + e.message) }); return q
+    }
+    function scheduleSync() { if (!connected) return; syncMsg = 'syncing…'; status(); clearTimeout(syncT); syncT = setTimeout(sync, 500) }
+    async function sync() {
+      if (!connected) return;
+      send('CLR'); items.forEach(it => send('ADD|' + it.id + '|' + (it.done ? 1 : 0) + '|' + devText(it.text))); await send('END');
+      syncMsg = 'synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); status()
+    }
+    // ---- receiving from the clip ----
+    function onLine(l) {
+      l = l.trim(); if (!l) return; log('← ' + l); const p = l.split('|');
+      if (p[0] === 'CHK') { const it = items.find(x => x.id === +p[1]); if (it) { it.done = p[2] === '1'; if (it.done) { boing = it.id; pop($('#scr'), 8) } save(); render() } }
+      else if (p[0] === 'REQ') sync()
+    }
+    function onNotify(e) { rxBuf += new TextDecoder().decode(e.target.value); let k; while ((k = rxBuf.indexOf('\n')) >= 0) { onLine(rxBuf.slice(0, k)); rxBuf = rxBuf.slice(k + 1) } }
+    // ---- connection ----
+    async function connect() {
+      if (!navigator.bluetooth) { msg('Web Bluetooth isn’t available in this browser. Use Chrome or Edge on desktop or Android (on iPhone, try the Bluefy browser) — or press “Try demo”.'); return }
+      msg(''); syncMsg = 'connecting…'; status(); $('#pill').className = 'pill busy';
+      try {
+        if (!dev) { dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] }); dev.addEventListener('gattserverdisconnected', onDisc) }
+        const srv = await dev.gatt.connect(), svc = await srv.getPrimaryService(SVC);
+        rx = await svc.getCharacteristic(RXU); tx = await svc.getCharacteristic(TXU);
+        await tx.startNotifications(); tx.addEventListener('characteristicvaluechanged', onNotify);
+        connected = true; log('connected to ' + (dev.name || 'clip')); sync()
+      } catch (e) {
+        connected = false; syncMsg = ''; status();
+        if (e.name === 'NotFoundError') log('no device chosen');
+        else { log('error: ' + e.message); msg(e.name === 'SecurityError' || e.name === 'NotAllowedError' ? 'Bluetooth is blocked on this page. Open it directly over https (or localhost) in its own tab, not inside a preview frame.' : 'Couldn’t connect: ' + e.message) }
+      }
+      status()
+    }
+    function onDisc() { connected = false; rx = tx = null; syncMsg = ''; log('disconnected'); status() }
+    $('#conn').onclick = () => { if (demo) return; if (connected) { dev.gatt.disconnect(); dev = null } else connect() };
+    $('#demo').onclick = () => { demo = !demo; connected = demo; syncMsg = ''; msg(''); log(demo ? 'demo clip connected' : 'demo stopped'); status(); if (demo) sync(); render() };
+    $('#scr').onclick = e => { const r = e.target.closest('.r'); if (!demo || !r || !r.dataset.id) return; const it = items.find(x => x.id === +r.dataset.id); onLine('CHK|' + it.id + '|' + (it.done ? 0 : 1)) };
+    function pop(el, n) {
+      if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, E = ['♡', '✦', '🐾', '★', '♥'];
+      for (let i = 0; i < n; i++) {
+        const e = document.createElement('span'); e.className = 'pf'; e.textContent = E[i % E.length]; const an = Math.random() * 6.283, d = 35 + Math.random() * 60;
+        e.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;--dx:' + Math.cos(an) * d + 'px;--dy:' + (Math.sin(an) * d - 40) + 'px;color:hsl(' + Math.floor(Math.random() * 360) + ',85%,70%)'; document.body.appendChild(e); setTimeout(() => e.remove(), 1000)
+      }
+    }
+    render(); status();
+  </script>
+</body>
+
+</html>
