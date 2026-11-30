@@ -1,28 +1,68 @@
-# Pixelclips hair clip esp-now feature
+# Pixel Clips — Interactive ESP32-S3 Hair Clips
 
-==================
-FILES EXPLAINED
-==================
+A project that involves building two interactive ESP32-S3 hair clips with animated cats on small LCD screens. Each clip responds to head tilts by moving a ball of yarn. The clips communicate using ESP-NOW; when they detect and confirm one another, the solo animation changes to a friendship animation with two cats. When communication is lost, the clips return to the solo animation.
 
-ESP_NOW_A.ino: Working ESP-NOW implementation for Board A
-ESP_NOW_B.ino: Working ESP-NOW implementation for Board B
-tilt-sense.ino: QMI8658 accelerometer/gyroscope, upright calibration, hysteresis
-cat_sprite_clip: Animated cat, yarn physics, themes, friendship animation, display rendering
+## Demo Video link
 
+ **!!!!!!!!!!!! A demo video !!!!!!!!!!!!!!**
 
-Architecture
+## What is the interactive system
 
-Main.ino (single application entry point: setup(), loop(), state coordination
-|                                             |                                    |
-ESPNow                                   Tiltsensor                            Animation
-peer detection and heartbeats        IMU reading and orientation         Sprites and LCD rendering
+Each Pixel Clip uses an ESP32-S3, a display, and a QMI8658 accelerometer/gyroscope. The IMU measures movement and orientation, which the software uses to control the cat animation. The display renders the animated sprites, while ESP-NOW allows the two clips to exchange heartbeat messages without joining a Wi-Fi network.
 
+- **Solo mode:** A cat plays with yarn; tilting the clip affects the yarn movement/speed.
+- **Friendship mode:** After the two clips confirm communication, a second cat appears and the friendship animation plays.
+- **Disconnected mode:** If the peer's heartbeat is lost for long enough, the animation returns to solo mode.
+- **BOOT button:** A short press changes the animation theme. A long press requests tilt calibration; hold the clip still.
+- **Gestures:** The tilt module recognizes nod and shake gestures for animation interactions.
 
-Runtime behavior 
+## How it runs
+
+To run the system:
+
+1. Install the **ESP32 boards** package in Arduino IDE and select the appropriate **ESP32-S3 Dev Module** board.
+2. Install **GFX Library for Arduino** by Moon on Our Nation, version **1.7.0**.
+3. Open `Main/Main.ino` in Arduino IDE. Keep all the `.cpp`, `.h`, and `cat_frames.h` files together in the `Main` folder.
+4. Enable **USB CDC On Boot** if you want to view serial output over USB, then connect the first ESP32-S3 to the computer and upload the sketch.
+5. Upload the **same sketch** to the second ESP32-S3. Both clips need the same ESP-NOW protocol version.
+6. Power both clips. Each should start in solo mode and react to tilting. When both clips establish a confirmed ESP-NOW connection, they should switch to the friendship animation.
+7. To troubleshoot communication, open Serial Monitor at **115200 baud** and look for ESP-NOW `SOLO`, `CANDIDATE`, or `FRIEND` status messages.
+
+## Files explained
+
+The current application uses one main sketch and separate modules:
+
+- `Main/Main.ino` — Starts the system, handles the BOOT button, and coordinates the modules.
+- `Main/ESPNow.cpp` and `Main/ESPNow.h` — ESP-NOW peer discovery, heartbeats, connection confirmation, timeouts, and status messages.
+- `Main/TiltSensor.cpp` and `Main/TiltSensor.h` — QMI8658 IMU readings, tilt calibration, and gesture detection.
+- `Main/Animation.cpp` and `Main/Animation.h` — Cat and yarn behavior, animation modes, themes, and LCD rendering.
+- `Main/ActorTypes.h` — Animation actor types.
+- `Main/cat_frames.h` — Cat sprite frame data.
+- `Old_documents/` — Earlier experiments and sketches, including separate ESP-NOW A/B implementations, tilt sensing, and cat animation. These are reference files, not the current upload entry point.
+
+## How the code is organized
+
+`Main.ino` coordinates three modules:
+
+- **ESPNow:** Detects the other clip and determines whether the connection is confirmed.
+- **TiltSensor:** Reads orientation and gestures from the IMU.
+- **Animation:** Draws the cats and yarn, using tilt data and connection state to select behavior.
+
+### Runtime behavior
+
 1. Power on the hair clip.
 2. Initialize the display and IMU.
 3. Initialize ESP-NOW.
-4. Immediately start the idle cat animation.
+4. Start the solo cat animation immediately.
 5. Continuously read tilt data and update the cat/yarn movement.
-6. Detect another hair clip and transition to the friendship animation.
-7. Return to the solo animation when the other clip disconnects.
+6. Detect and confirm another hair clip, then transition to the friendship animation.
+7. Return to the solo animation after the other clip disconnects.
+
+## Extra things used in order to complete this project
+
+- **GFX Library for Arduino** by Moon on Our Nation — Version **1.7.0**; used for LCD graphics.
+- **ESP-NOW** — Built into the ESP32 software ecosystem; used for communication between clips.
+- **QMI8658 accelerometer/gyroscope** — Used for tilt sensing, calibration, and gesture input.
+- **Arduino IDE and ESP32 board support** — Used to build and upload the firmware.
+
+The `Old_documents` folder retains the separate prototypes that were combined into the unified project.

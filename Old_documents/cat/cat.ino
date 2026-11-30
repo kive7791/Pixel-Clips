@@ -1,13 +1,20 @@
-// Tilt calico cat + yarn hairclip with "friend" mode. ESP32-S3 1.9" 170x320 ST7789, TFT_eSPI.
+// Tilt calico cat + yarn hairclip with "friend" mode. ESP32-S3 1.9" 170x320 ST7789, Arduino_GFX.
 // Flash this SAME sketch on both clips. When they come close (ESP-NOW signal strength), the yarn pops away,
 // a heart appears, a visiting cat (different coat) walks on, and they lie down side by side. Tilt is ignored
 // while connected. When they separate, the visitor leaves and the yarn comes back.
 // Needs Arduino-ESP32 core 3.x. Keep cat_frames.h in the same folder.
-#include <TFT_eSPI.h>
+//
+// MOTION: the yarn is driven by the QMI8658 IMU's forward/back head pitch (from TiltSensor.ino).
+//   BOOT short press = next color theme.  BOOT long press (>1.2 s, then hold still) = recalibrate "neutral".
+//   Head NOD = cat gets happy (pounce + hearts).  Head SHAKE = next color theme.
+//   First-time setup: see FORWARD_AXIS / FORWARD_SIGN / TILT_SIGN below.
+#include <Arduino_GFX_Library.h>
 #include <Preferences.h>
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
+#include <Wire.h>
+#include <math.h>
 #include "cat_frames.h"
 #define BTN_PIN 0      // BOOT button: cycle color theme
 #define NEAR_DBM -60   // connect when smoothed signal is stronger than this (roughly arm's length)
@@ -18,11 +25,163 @@
 #define S 4
 #define C(r,g,b) ((((r)&0xF8)<<8)|(((g)&0xFC)<<3)|((b)>>3))
 
-TFT_eSPI tft;
-uint16_t fb[W * H], rowbuf[W * S];
+// ---- Display (Waveshare ESP32-S3-LCD-1.9, ST7789V2 170x320 over SPI) ----
+#define PINSET 2          // 1 = pins from Waveshare's Arduino demo (try this first). 2 = alternate set, if the screen stays black.
+#define LCD_IPS false     // if colors look inverted (black<->white), change to true
+#define LCD_BL  -1        // backlight GPIO if your board needs one (Waveshare's demo uses none)
+#if PINSET == 1
+  #define LCD_DC 6
+  #define LCD_CS 7
+  #define LCD_SCK 5
+  #define LCD_MOSI 4
+  #define LCD_RST 14
+#else
+  #define LCD_DC 11
+  #define LCD_CS 12
+  #define LCD_SCK 10
+  #define LCD_MOSI 13
+  #define LCD_RST 9
+#endif
+Arduino_DataBus *bus = new Arduino_HWSPI(LCD_DC, LCD_CS, LCD_SCK, LCD_MOSI);
+Arduino_GFX *gfx = new Arduino_ST7789(bus, LCD_RST, 0 /*rotation*/, LCD_IPS, 170, 320, 35, 0, 35, 0);
+
+#define STRIP 6   // scene rows drawn per transfer (6 rows x 4 = 24 screen rows)
+uint16_t fb[W * H], strip[W * S * S * STRIP];
+
+
 
 // ---- THE ONLY MOTION INPUT: set from your IMU, -1 (tilt left) .. +1 (tilt right) ----
 float tilt = 0;
+
+// Types used in function signatures must be defined BEFORE the first function in the file
+// (the Arduino build inserts auto-generated prototypes there).
+enum { IDLE, WALK, PLAY, LAYDOWN, LAYING, GETUP };
+enum { SOLO, TOGETHER, LEAVE };
+struct Actor { float x; int dir, st, fi, ft; };
+
+// ============================================================================
+// IMU (QMI8658) - from TiltSensor.ino. Runs in its own task on core 0 at ~100 Hz and
+// publishes `tiltOut` (-1..+1, forward/back head pitch) and `gestureEvt` (1 = NOD, 2 = SHAKE).
+// ============================================================================
+// ---- How the clip sits on your head ----
+const int   FORWARD_AXIS    = 1;      // board axis pointing toward your face: 0=X, 1=Y, 2=Z
+const float FORWARD_SIGN    = 1.0;    // 1 or -1 (flip if "tilt forward" reads as backward)
+const bool  FLIP_LEFT_RIGHT = false;
+// ---- Which way the yarn rolls ----
+const float TILT_SIGN     = 1.0;      // 1: head forward -> yarn rolls right. -1 to flip.
+const float TILT_FULL_DEG = 30.0;     // head angle (deg) that gives full yarn force
+// ---- Gesture tuning ----
+const float GESTURE_DPS = 80.0;
+const unsigned long SWING_GAP_MS = 400, GESTURE_COOLDOWN_MS = 600;
+int I2C_SDA = 47, I2C_SCL = 48;
+
+struct Vec3 { float x, y, z; };
+enum Gesture { NO_GESTURE, NOD, SHAKE };
+Vec3  add(Vec3 a, Vec3 b)    { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+Vec3  sub(Vec3 a, Vec3 b)    { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+Vec3  scale(Vec3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
+float dot(Vec3 a, Vec3 b)    { return a.x * b.x + a.y * b.y + a.z * b.z; }
+float length(Vec3 a)         { return sqrt(dot(a, a)); }
+Vec3  normalize(Vec3 a)      { float l = length(a); return l > 1e-6 ? scale(a, 1.0 / l) : a; }
+Vec3  cross(Vec3 a, Vec3 b)  { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+
+const uint8_t REG_WHO_AM_I = 0x00, REG_CTRL1 = 0x02, REG_CTRL2 = 0x03, REG_CTRL3 = 0x04, REG_CTRL7 = 0x08, REG_AX_L = 0x35, REG_RESET = 0x60;
+const float ACC_LSB_PER_G = 8192.0, GYRO_LSB_PER_DPS = 64.0;
+uint8_t imuAddr = 0;
+
+void writeReg(uint8_t reg, uint8_t val) { Wire.beginTransmission(imuAddr); Wire.write(reg); Wire.write(val); Wire.endTransmission(); }
+bool readRegs(uint8_t reg, uint8_t *buf, uint8_t len) {
+  Wire.beginTransmission(imuAddr); Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(imuAddr, len) != len) return false;
+  for (uint8_t i = 0; i < len; i++) buf[i] = Wire.read();
+  return true;
+}
+bool findIMU() {
+  const uint8_t addrs[] = {0x6B, 0x6A};
+  for (uint8_t a : addrs) { imuAddr = a; uint8_t id = 0; if (readRegs(REG_WHO_AM_I, &id, 1) && id == 0x05) return true; }
+  imuAddr = 0; return false;
+}
+bool connectIMU() { Wire.begin(I2C_SDA, I2C_SCL, 400000); return findIMU(); }
+void setupIMU() {
+  writeReg(REG_RESET, 0xB0); delay(20);
+  writeReg(REG_CTRL1, 0x40); writeReg(REG_CTRL2, 0x15); writeReg(REG_CTRL3, 0x55); writeReg(REG_CTRL7, 0x03);
+  delay(50);
+}
+bool readIMU(Vec3 &acc, Vec3 &gyro) {
+  uint8_t b[12]; if (!readRegs(REG_AX_L, b, 12)) return false;
+  acc.x  = (int16_t)(b[1] << 8 | b[0]) / ACC_LSB_PER_G;  acc.y  = (int16_t)(b[3] << 8 | b[2]) / ACC_LSB_PER_G;  acc.z  = (int16_t)(b[5] << 8 | b[4]) / ACC_LSB_PER_G;
+  gyro.x = (int16_t)(b[7] << 8 | b[6]) / GYRO_LSB_PER_DPS; gyro.y = (int16_t)(b[9] << 8 | b[8]) / GYRO_LSB_PER_DPS; gyro.z = (int16_t)(b[11] << 8 | b[10]) / GYRO_LSB_PER_DPS;
+  return true;
+}
+
+Vec3 headUp = {0, 0, 1}, headFwd = {1, 0, 0}, headSide = {0, 1, 0}, gyroBias = {0, 0, 0};
+float getPitch(Vec3 acc) { return atan2(-dot(acc, headFwd), dot(acc, headUp)) * RAD_TO_DEG; }   // + = head tipped forward
+
+struct SwingDetector {
+  int lastSign = 0, swings = 0; unsigned long lastActive = 0;
+  void reset() { lastSign = 0; swings = 0; }
+  bool update(float rate, unsigned long now) {
+    if (swings > 0 && now - lastActive > SWING_GAP_MS) reset();
+    if (fabs(rate) < GESTURE_DPS) return false;
+    int sign = rate > 0 ? 1 : -1;
+    if (sign != lastSign) { swings++; lastSign = sign; }
+    lastActive = now;
+    if (swings >= 4) { reset(); return true; }
+    return false;
+  }
+};
+SwingDetector nodDetector, shakeDetector;
+unsigned long lastGestureTime = 0;
+Gesture detectGesture(Vec3 gyro) {
+  unsigned long now = millis();
+  if (now - lastGestureTime < GESTURE_COOLDOWN_MS) { nodDetector.reset(); shakeDetector.reset(); return NO_GESTURE; }
+  float nod = dot(gyro, headSide), shake = dot(gyro, headUp);
+  bool nodBigger = fabs(nod) > fabs(shake);
+  if (nodDetector.update(nodBigger ? nod : 0, now)) { lastGestureTime = now; return NOD; }
+  if (shakeDetector.update(nodBigger ? 0 : shake, now)) { lastGestureTime = now; return SHAKE; }
+  return NO_GESTURE;
+}
+
+void calibrate() {   // current head pose becomes NEUTRAL
+  Serial.println("Calibrating in 1 second - hold still...");
+  delay(1000);
+  Vec3 accSum = {0, 0, 0}, gyroSum = {0, 0, 0}; int n = 0;
+  for (int i = 0; i < 50; i++) { Vec3 a, g; if (readIMU(a, g)) { accSum = add(accSum, a); gyroSum = add(gyroSum, g); n++; } delay(10); }
+  if (n < 10) { Serial.println("Calibration failed (IMU read errors)"); return; }
+  headUp = normalize(scale(accSum, 1.0 / n)); gyroBias = scale(gyroSum, 1.0 / n);
+  Vec3 axis = {0, 0, 0};
+  if (FORWARD_AXIS == 0) axis.x = FORWARD_SIGN; if (FORWARD_AXIS == 1) axis.y = FORWARD_SIGN; if (FORWARD_AXIS == 2) axis.z = FORWARD_SIGN;
+  float d = dot(axis, headUp);
+  if (fabs(d) > 0.9) Serial.println("WARNING: FORWARD_AXIS points almost straight up/down - choose another axis.");
+  headFwd = normalize(sub(axis, scale(headUp, d))); headSide = cross(headUp, headFwd);
+  if (FLIP_LEFT_RIGHT) headSide = scale(headSide, -1);
+  nodDetector.reset(); shakeDetector.reset();
+  Serial.println("Calibrated.");
+}
+
+volatile float tiltOut = 0; volatile int gestureEvt = 0; volatile bool calReq = true; bool imuOk = false;
+void imuTask(void*) {
+  float pitchF = 0;
+  for (;;) {
+    if (calReq) { calReq = false; calibrate(); pitchF = 0; }
+    Vec3 acc, raw;
+    if (readIMU(acc, raw)) {
+      Vec3 gyro = sub(raw, gyroBias);
+      pitchF += (getPitch(acc) - pitchF) * 0.15f;                                  // smooth out jitter
+      tiltOut = constrain(TILT_SIGN * pitchF / TILT_FULL_DEG, -1.0f, 1.0f);         // pitch -> -1..+1
+      Gesture g = detectGesture(gyro);
+      if (g == NOD) gestureEvt = 1; else if (g == SHAKE) gestureEvt = 2;
+    }
+    vTaskDelay(10 / portTICK_PERIOD_MS);
+  }
+}
+void startIMU() {
+  if (!connectIMU()) { Serial.println("IMU not found - running demo tilt instead. Check I2C_SDA / I2C_SCL."); return; }
+  Serial.printf("Found QMI8658 at 0x%02X\n", imuAddr);
+  setupIMU(); imuOk = true;
+  xTaskCreatePinnedToCore(imuTask, "imu", 4096, NULL, 1, NULL, 0);
+}
 
 // ---- Color themes: background + complementary yarn. Add rows for more. ----
 struct Theme { const char* name; uint8_t wall[3], border[3], yarn[3]; };
@@ -81,9 +240,6 @@ void updateLink() {
 }
 
 // ---- Actors ----
-enum { IDLE, WALK, PLAY, LAYDOWN, LAYING, GETUP };
-enum { SOLO, TOGETHER, LEAVE };
-struct Actor { float x; int dir, st, fi, ft; };
 Actor me = {26, 1, IDLE, 0, 0}, vis = {-20, 1, WALK, 0, 0};
 int mode = SOLO, still = 0, playCd = 0, hl = 0, ts = 1, exitDir = 1;
 bool visOn = false, meSeated = false, visSeated = false;
@@ -115,14 +271,32 @@ void tick(Actor& a) {
     }
   }
 }
+void initDisplay() {
+  if (LCD_BL >= 0) { pinMode(LCD_BL, OUTPUT); digitalWrite(LCD_BL, HIGH); }
+  if (!gfx->begin()) Serial.println("gfx->begin() failed - check the display pins");
+  gfx->setRotation(1);                                  // landscape 320x170 (use 3 if it looks upside down)
+  const uint16_t cols[3] = {0xF800, 0x07E0, 0x001F};    // self-test at boot: red, green, blue
+  for (int i = 0; i < 3; i++) { gfx->fillScreen(cols[i]); delay(250); }
+  gfx->fillScreen(0x0000);
+  Serial.println("Display ready");
+}
+
+void onGesture(int g) {
+  if (g == 2) { setTheme(theme + 1); prefs.putUChar("theme", theme); return; }   // SHAKE ("no"): next theme
+  hx = me.x + me.dir * 8; hy = 8; hl = 40;                                       // NOD ("yes"): happy hearts + pounce
+  if (mode == SOLO && (me.st == IDLE || me.st == WALK)) setSt(me, PLAY);
+}
 
 void setup() {
   Serial.begin(115200);
+  delay(1000);
+Serial.printf("Reset reason: %d\n", (int)esp_reset_reason());
   pinMode(BTN_PIN, INPUT_PULLUP);
   prefs.begin("clip", false); setTheme(prefs.getUChar("theme", 0));
-  tft.init(); tft.setRotation(1); tft.setSwapBytes(true); tft.fillScreen(TFT_BLACK);
+  initDisplay();
   for (int i = 0; i < 14; i++) { tx[i] = yx - i * 1.5f; ty[i] = 33; }
   netSetup();
+  startIMU();
 }
 
 void drawBackground() {
@@ -233,23 +407,32 @@ void update() {
 }
 
 void present() {
-  tft.startWrite();
-  for (int y = 0; y < H; y++) {
-    for (int x = 0; x < W; x++) for (int k = 0; k < S; k++) rowbuf[x * S + k] = fb[y * W + x];
-    for (int k = 0; k < S; k++) tft.pushImage(0, y * S + k, W * S, 1, rowbuf);
+  for (int y0 = 0; y0 < H; y0 += STRIP) {
+    uint16_t* p = strip;
+    int y1 = min(y0 + STRIP, H);
+    for (int y = y0; y < y1; y++) {
+      for (int x = 0; x < W; x++) { uint16_t c = fb[y * W + x]; uint16_t* q = p + x * S; q[0] = q[1] = q[2] = q[3] = c; }
+      for (int k = 1; k < S; k++) memcpy(p + k * W * S, p, W * S * 2);
+      p += W * S * S;
+    }
+    gfx->draw16bitRGBBitmap(0, 1 + y0 * S, strip, W * S, (y1 - y0) * S);
   }
-  tft.endWrite();
 }
 
 void loop() {
-  static bool wasDown = false; static uint32_t lastPress = 0, lastBeacon = 0;
+  static bool wasDown = false; static uint32_t pressAt = 0, lastBeacon = 0;
   bool down = digitalRead(BTN_PIN) == LOW;
-  if (down && !wasDown && millis() - lastPress > 250) { lastPress = millis(); setTheme(theme + 1); prefs.putUChar("theme", theme); }
+  if (down && !wasDown) pressAt = millis();
+  if (!down && wasDown && millis() - pressAt > 40) {                       // on release:
+    if (millis() - pressAt >= 1200) calReq = true;                          //   long press -> recalibrate neutral
+    else { setTheme(theme + 1); prefs.putUChar("theme", theme); }           //   short press -> next theme
+  }
   wasDown = down;
   if (Serial.available() && Serial.read() == 'l') { forceLink = !forceLink; Serial.println(forceLink ? "force link ON" : "force link OFF"); }
   if (millis() - lastBeacon > 400) { lastBeacon = millis(); uint16_t m = MAGIC; esp_now_send(BCAST, (uint8_t*)&m, 2); }
   if (millis() - last < 33) return;  // ~30 fps
   last = millis(); t += 1.0f / 30;
-  tilt = sinf(millis() / 2500.0f);   // DEMO ONLY: replace with IMU value (low-pass filtered)
+  tilt = imuOk ? tiltOut : sinf(millis() / 2500.0f);   // IMU pitch (falls back to a demo sway if no IMU found)
+  int g = gestureEvt; if (g) { gestureEvt = 0; onGesture(g); }
   update(); present();
 }
