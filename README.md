@@ -80,3 +80,9 @@ The current application uses one main sketch and separate modules:
 - **Arduino IDE and ESP32 board support** — Used to build and upload the firmware.
 
 The `Old_documents` folder retains the separate prototypes that were combined into the unified project.
+
+## AI Use
+
+- We utilised AI to help combine our separately written code parts (tilt sensing with animation, and then both of those with ESP Now).
+- We also asked it questions for information about ESP now, its constraints, limitations, and features.
+  
